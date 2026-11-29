@@ -1,26 +1,116 @@
 # Reservas ya
 
-Sistema web de reservas personalizable para clubes de pádel y otros negocios
-que trabajan con turnos. Permite que los clientes consulten disponibilidad y
-soliciten reservas sin crear una cuenta, mientras cada negocio administra sus
-turnos, reservas y configuración desde un panel privado.
+Sistema web de reservas para clubes de pádel y otros negocios que trabajan con
+turnos. Es **multi-club**: cada club tiene su propio subdominio, su
+configuración y su panel de administración. Los jugadores consultan
+disponibilidad y reservan sin crear una cuenta; el club gestiona reservas,
+canchas y turnos desde el panel.
+
+> Este README es la documentación técnica del proyecto: cómo está armado, cómo
+> levantarlo y cómo agregarle cosas. Las decisiones de producto están en
+> [PLAN.md](PLAN.md).
+
+## Índice
+
+- [Funcionalidades](#funcionalidades)
+- [Stack](#stack)
+- [Cómo funciona por dentro](#cómo-funciona-por-dentro)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Requisitos](#requisitos)
+- [Ejecución con Docker](#ejecución-con-docker)
+- [Desarrollo local](#desarrollo-local)
+- [Gestión manual de clubes](#gestión-manual-de-clubes)
+- [Rutas del frontend](#rutas-del-frontend)
+- [API](#api)
+- [Diseño y estilos](#diseño-y-estilos)
+- [Guías para agregar cosas](#guías-para-agregar-cosas)
+- [Ramas y flujo de trabajo](#ramas-y-flujo-de-trabajo)
+- [Calidad y CI](#calidad-y-ci)
+- [Configuración y seguridad](#configuración-y-seguridad)
+- [Estado del proyecto](#estado-del-proyecto)
 
 ## Funcionalidades
 
-- Flujo público mobile-first para elegir fecha, cancha y horario.
-- Reserva pendiente durante 30 minutos hasta confirmar la seña.
-- Expiración automática de reservas no confirmadas.
-- Panel de administración con autenticación JWT.
-- Confirmación y cancelación de reservas.
-- Turnos fijos recurrentes y bloqueos puntuales.
-- Restricción en base de datos para evitar reservas simultáneas del mismo slot.
+**Página pública de reservas** (`/reservar`, mobile-first)
+
+- Elegir fecha, cancha y horario disponible.
+- Reserva con nombre y WhatsApp, sin cuenta.
+- La reserva queda `PENDIENTE` durante 30 minutos hasta que el club confirma la
+  seña; si no se confirma, vence sola y el horario se libera.
+- Botón de WhatsApp con mensaje prellenado para mandar el comprobante.
+
+**Panel de administración** (`/admin`, pensado para escritorio)
+
+- Dashboard: KPIs del día, canchas en este momento, reservas por confirmar,
+  resto del día y consola de actividad. Se refresca cada 30 segundos.
+- Reservas: listado con filtros y búsqueda, confirmar o cancelar, y link de
+  WhatsApp para escribirle al cliente.
+- Canchas: grilla por día con calendario propio y bloqueos puntuales.
+- Configuración: datos del club (dirección, alias, precios, seña, horarios,
+  duración de turno) y turnos fijos recurrentes.
+- Login con opción "Recordarme" (si se destilda, la sesión se cierra al cerrar
+  el navegador), recuperación y cambio de contraseña por email.
+- Página de ayuda.
+
+**Plataforma**
+
+- Multi-club por subdominio, con suscripción por club (`FREE` con prueba de 14
+  días o `BASICO`) y estados `TRIAL`, `ACTIVO`, `EXPIRADO`, `SUSPENDIDO`.
+- Restricción en base de datos para evitar dos reservas en el mismo turno.
 - Migraciones versionadas con Alembic.
 
 ## Stack
 
-- **Backend:** FastAPI, SQLAlchemy 2, Pydantic 2, Alembic, PostgreSQL.
-- **Frontend:** React 19, React Router, Vite.
+- **Backend:** FastAPI, SQLAlchemy 2, Pydantic 2, Alembic, PostgreSQL,
+  APScheduler (vencimiento de reservas) y Resend (emails).
+- **Frontend:** React 19, React Router, Vite, lucide-react (íconos).
 - **Infraestructura:** Docker Compose, PostgreSQL 16 y Nginx.
+
+## Cómo funciona por dentro
+
+### Multi-club (tenants)
+
+Cada request se asocia a un club según el subdominio del `Host`
+(`{subdominio}.{TENANT_BASE_DOMAIN}`). Lo resuelve
+[backend/app/tenant.py](backend/app/tenant.py):
+
+- `PublicTenant`: para endpoints públicos. Devuelve 404 si el club no existe,
+  está suspendido o su prueba venció.
+- `AdminTenant`: para endpoints del panel. Además valida el JWT y que el admin
+  pertenezca a ese mismo club.
+
+**Regla de oro:** toda consulta a la base debe filtrar por
+`club_id == tenant.club.id`. Todas las tablas con datos de un club (canchas,
+reservas, turnos fijos, bloqueos puntuales, configuración) tienen `club_id`.
+
+En el frontend, [frontend/src/api/club.jsx](frontend/src/api/club.jsx)
+(`ClubProvider` / `useClub`) consulta `/api/config` al iniciar. Si el club no
+está disponible, la app muestra solo un aviso genérico.
+
+### Disponibilidad
+
+[backend/app/slots.py](backend/app/slots.py) calcula los turnos de cada día a
+partir de la hora de apertura, la de cierre y la duración del turno del club.
+Un turno está libre si no tiene una reserva activa (`PENDIENTE` o
+`CONFIRMADA`), ni un turno fijo para ese día de la semana, ni un bloqueo
+puntual. Las canchas se ordenan por nombre de forma "natural"
+(Cancha 2 antes que Cancha 10).
+
+### Estados de una reserva
+
+```text
+PENDIENTE ──(admin confirma seña)──> CONFIRMADA
+    │
+    ├──(pasan 30 min)──> EXPIRADA      (scheduler.py lo revisa cada minuto)
+    └──(admin cancela)──> CANCELADA
+```
+
+### Sesión del admin
+
+El login devuelve un JWT. El frontend lo guarda en `localStorage` si se tildó
+"Recordarme" o en `sessionStorage` si no
+([frontend/src/api/client.js](frontend/src/api/client.js)). `apiFetch` lo
+agrega como `Authorization: Bearer <token>` en cada llamada.
 
 ## Estructura del proyecto
 
@@ -28,59 +118,69 @@ turnos, reservas y configuración desde un panel privado.
 .
 ├── backend/
 │   ├── app/
-│   │   ├── routers/             # endpoints públicos y administrativos
-│   │   ├── main.py              # aplicación FastAPI y registro de rutas
-│   │   ├── models.py            # modelos SQLAlchemy
-│   │   ├── schemas.py           # validación Pydantic
-│   │   ├── security.py          # JWT, bcrypt y tokens de recuperación
-│   │   ├── email_utils.py       # envío de emails de recuperación
-│   │   ├── slots.py             # disponibilidad y grilla de turnos
-│   │   ├── scheduler.py         # expiración automática de reservas
-│   │   ├── seed.py              # datos iniciales
-│   │   └── config.py            # configuración desde variables de entorno
-│   ├── alembic/                 # migraciones versionadas
-│   │   └── versions/
+│   │   ├── routers/              # endpoints (un archivo por recurso)
+│   │   │   ├── auth.py           #   login, /me, recuperación de contraseña
+│   │   │   ├── canchas.py        #   canchas (público)
+│   │   │   ├── canchas_admin.py  #   grilla, turnos fijos, bloqueos (admin)
+│   │   │   ├── config.py         #   configuración del club
+│   │   │   ├── disponibilidad.py #   turnos libres (público)
+│   │   │   └── reservas.py       #   crear, listar, confirmar, cancelar
+│   │   ├── commands/             # crear, activar, suspender y reactivar clubes
+│   │   ├── main.py               # app FastAPI, registro de routers y scheduler
+│   │   ├── models.py             # modelos SQLAlchemy
+│   │   ├── schemas.py            # validación Pydantic (entrada y salida)
+│   │   ├── tenant.py             # resolución del club por subdominio
+│   │   ├── club_service.py       # alta de clubes y validaciones compartidas
+│   │   ├── deps.py               # dependencias de FastAPI
+│   │   ├── security.py           # JWT, bcrypt y tokens de recuperación
+│   │   ├── email_utils.py        # envío de emails
+│   │   ├── slots.py              # disponibilidad y grilla de turnos
+│   │   ├── scheduler.py          # vencimiento automático de reservas
+│   │   ├── seed.py               # club demo para desarrollo
+│   │   └── config.py             # configuración desde variables de entorno
+│   ├── alembic/versions/         # migraciones
 │   ├── requirements.txt
 │   ├── Dockerfile
 │   └── entrypoint.sh
 ├── frontend/
 │   ├── src/
-│   │   ├── pages/               # estado y composición de cada ruta
-│   │   │   ├── admin/
+│   │   ├── App.jsx               # rutas
+│   │   ├── index.css             # tokens de color y estilos globales
+│   │   ├── api/
+│   │   │   ├── client.js         #   apiFetch y manejo del token
+│   │   │   ├── auth.jsx          #   AuthProvider / useAuth
+│   │   │   └── club.jsx          #   ClubProvider / useClub
+│   │   ├── pages/                # estado y llamadas a la API de cada sección
+│   │   │   ├── admin/            #   Dashboard, Reservas, Canchas, Configuración, Login...
 │   │   │   ├── reservar/
-│   │   │   └── privacidad/
-│   │   ├── components/          # componentes agrupados por pantalla
-│   │   │   ├── AdminLayout/
-│   │   │   ├── DashboardPage/
-│   │   │   ├── ReservasPage/
-│   │   │   ├── CanchasPage/
-│   │   │   ├── ConfiguracionPage/
-│   │   │   ├── ReservarPage/
-│   │   │   ├── PasswordResetPage/
-│   │   │   └── LoginPage/
-│   │   ├── api/                 # cliente HTTP y autenticación
-│   │   └── index.css             # variables y estilos globales
-│   ├── public/                  # favicon y recursos públicos
+│   │   │   ├── privacidad/
+│   │   │   └── notfound/
+│   │   ├── components/           # piezas visuales agrupadas por pantalla
+│   │   │   ├── AdminLayout/  DashboardPage/  ReservasPage/  CanchasPage/
+│   │   │   ├── ConfiguracionPage/  ReservarPage/  LoginPage/  ...
+│   │   │   └── ui/               #   genéricos: botón, selector de fecha, login, 404
+│   │   └── utils/
+│   │       ├── tiempo.js         #   fechas relativas, hoy, reloj (useAhora)
+│   │       └── whatsapp.js       #   links wa.me con mensaje prellenado
 │   ├── package.json
 │   ├── Dockerfile
 │   └── nginx.conf
-├── docker-compose.yml           # PostgreSQL, API y frontend
-├── .env.example                 # variables para Docker
-├── .github/workflows/ci.yml     # lint, build y validación del backend
-├── PLAN.md                      # alcance y decisiones de producto
-├── SECURITY.md                  # recomendaciones de seguridad
-├── LICENSE                      # licencia de uso del proyecto
-└── README.md
+├── docker-compose.yml            # PostgreSQL, API y frontend
+├── .env.example                  # variables para Docker
+├── .github/workflows/ci.yml      # lint y build del frontend, compilación del backend
+├── PLAN.md                       # alcance y decisiones de producto
+├── SECURITY.md                   # recomendaciones de seguridad
+└── LICENSE
 ```
 
-El frontend separa la lógica de cada pantalla de sus piezas visuales. Las
-páginas coordinan estado, llamadas a la API y eventos; los componentes reciben
-datos y callbacks por props para facilitar su reutilización y mantenimiento.
+**Convención del frontend:** las páginas (`pages/`) coordinan estado, llamadas
+a la API y eventos; los componentes (`components/`) solo reciben datos y
+callbacks por props. Cada página tiene su `.css` al lado.
 
 ## Requisitos
 
-Para desarrollo local se necesita Python 3.11+, Node.js 22+ y npm. Para
-levantar todo con una sola orden, se necesita Docker Desktop con Compose.
+Para desarrollo local: Python 3.11+, Node.js 22+ y npm. Para levantar todo con
+una sola orden: Docker Desktop con Compose.
 
 ## Ejecución con Docker
 
@@ -90,35 +190,32 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-URLs disponibles:
-
 - Frontend: <http://localhost:8080>
 - API: <http://localhost:8000>
 - Swagger: <http://localhost:8000/docs>
 - PostgreSQL: `localhost:5433`
 
-El backend aplica las migraciones al iniciar. La creación de clubes y usuarios
-administradores no se ejecuta automáticamente: debe hacerse mediante los
-comandos administrativos documentados más abajo. Los datos quedan en el
-volumen `pgdata`.
+El backend aplica las migraciones al iniciar. Los clubes no se crean solos: hay
+que usar los [comandos de gestión](#gestión-manual-de-clubes). Los datos
+quedan en el volumen `pgdata`.
 
 ```powershell
-docker compose down       # detiene servicios, conserva datos
-docker compose down -v     # detiene servicios y elimina la base local
+docker compose down        # detiene servicios, conserva datos
+docker compose down -v     # detiene servicios y borra la base local
 ```
 
 ## Desarrollo local
 
-### Base de datos
+### 1. Base de datos
 
-El desarrollo local usa el PostgreSQL de Docker (SQLite no está soportado).
-Desde la raíz, con el `.env` de la raíz creado:
+Se usa el PostgreSQL de Docker (SQLite no está soportado). Desde la raíz, con
+el `.env` de la raíz creado:
 
 ```powershell
 docker compose up -d db
 ```
 
-### Backend
+### 2. Backend
 
 ```powershell
 cd backend
@@ -131,47 +228,59 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-La API queda disponible en <http://localhost:8000>. El archivo `backend/.env`
-es local y está excluido del repositorio.
+La API queda en <http://localhost:8000>. `backend/.env` es local y no se sube
+al repositorio.
 
-### Probar clubes en local (multi-tenant)
+### 3. Club de prueba (seed)
 
-Cada club se resuelve por subdominio. En local se usa `localhost` como dominio
-base (`TENANT_BASE_DOMAIN=localhost`): los navegadores resuelven cualquier
-`*.localhost` a `127.0.0.1`, así que no hace falta tocar el archivo `hosts`.
+Solo para desarrollo. Definí `SEED_DEMO=true` en `backend/.env` y ejecutá:
+
+```powershell
+python -m app.seed
+```
+
+Crea el club demo `el-tunel` con suscripción Free, un administrador, la
+configuración y tres canchas. Se puede ejecutar varias veces sin duplicar
+datos. No usarlo para clubes reales.
+
+### 4. Frontend
+
+En otra terminal:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+El proxy de Vite redirige `/api` al backend local.
+
+### 5. Abrir un club en el navegador
+
+En local el dominio base es `localhost` (`TENANT_BASE_DOMAIN=localhost`). Los
+navegadores resuelven cualquier `*.localhost` a `127.0.0.1`, así que no hace
+falta tocar el archivo `hosts`:
 
 ```text
 http://el-tunel.localhost:5173/reservar
 http://el-tunel.localhost:5173/admin/login
 ```
 
-El subdominio es el que se pasó en `--subdomain` al crear el club. Si el club
-no existe, está suspendido o su prueba venció, la app muestra "Este club no
-está disponible actualmente". Para probar sin navegador:
+Si el club no existe, está suspendido o su prueba venció, la app muestra "Este
+club no está disponible actualmente". Para probar la API sin navegador:
 
 ```powershell
 curl.exe -i -H "Host: el-tunel.localhost" http://localhost:8000/api/canchas
 ```
 
-### Seed de desarrollo
+## Gestión manual de clubes
 
-El seed está reservado para desarrollo local y no se ejecuta automáticamente.
-Antes de usarlo, definí `SEED_DEMO=true` en `backend/.env`:
+Hoy las altas y los cambios de suscripción se hacen con comandos (está previsto
+reemplazarlos por un panel interno). Se ejecutan desde `backend` con el entorno
+virtual activado. Cada comando es una transacción: si falla, no deja nada a
+medias.
 
-```powershell
-python -m app.seed
-```
-
-El seed prepara un club demo (`el-tunel`), su suscripción Free, un
-administrador, la configuración y tres canchas. Es idempotente y no debe
-utilizarse para provisionar clubes reales en producción.
-
-### Gestión manual de clubes
-
-Los comandos se ejecutan desde `backend` con el entorno virtual activado. Cada
-operación abre una transacción y, si falla, no deja el club parcialmente creado.
-
-#### Crear un club
+### Crear un club
 
 ```powershell
 python -m app.commands.create_club `
@@ -182,11 +291,9 @@ python -m app.commands.create_club `
   --plan FREE
 ```
 
-Si no se informa `--password`, el comando la solicita de forma interactiva y
-no la escribe en los logs ni en la pantalla. El plan Free crea una prueba de
-14 días. Para crear directamente un Básico, usar `--plan BASICO`.
-
-Opciones adicionales:
+Si no se pasa `--password`, el comando la pide sin mostrarla. No conviene
+pasarla como argumento porque queda en el historial de la terminal. `FREE`
+crea una prueba de 14 días; `BASICO` lo activa directamente.
 
 ```text
 --courts N       cantidad de canchas, por defecto 3
@@ -199,64 +306,135 @@ Opciones adicionales:
 --duration N     duración de cada turno en minutos, por defecto 90
 ```
 
-El subdominio se utiliza como slug y debe contener únicamente letras
-minúsculas, números y guiones. El dominio completo queda:
+El subdominio solo admite minúsculas, números y guiones. El club queda en
+`{subdominio}.reservas-ya.com.ar`.
 
-```text
-{subdominio}.reservas-ya.com.ar
-```
-
-#### Activar plan Básico
-
-La activación es manual y permanente:
+### Activar, suspender y reactivar
 
 ```powershell
 python -m app.commands.activate_basic --subdomain las-palmas
-```
-
-#### Suspender un club
-
-```powershell
 python -m app.commands.suspend_club --subdomain las-palmas
-```
-
-#### Reactivar un club
-
-```powershell
 python -m app.commands.reactivate_club --subdomain las-palmas
 ```
 
-Un club Básico suspendido vuelve a `ACTIVO`. Un Free suspendido solamente
-puede volver a `TRIAL` si su prueba de 14 días todavía no expiró; si expiró,
-primero debe activarse el plan Básico.
+Un Básico suspendido vuelve a `ACTIVO`. Un Free suspendido vuelve a `TRIAL`
+solo si su prueba no venció; si venció, primero hay que activar el Básico.
 
-En Docker, los mismos comandos se ejecutan dentro del contenedor:
+En Docker, los mismos comandos se ejecutan con
+`docker compose exec backend python -m app.commands.<comando> ...`.
+
+## Rutas del frontend
+
+| Ruta | Página | Acceso |
+|---|---|---|
+| `/reservar` | `pages/reservar/ReservarPage.jsx` | público |
+| `/privacidad` | `pages/privacidad/PrivacidadPage.jsx` | público |
+| `/admin/login` | `pages/admin/LoginPage.jsx` | público |
+| `/recuperar-password`, `/reset-password?token=...` | `pages/admin/PasswordResetPage.jsx` | público |
+| `/admin` | `pages/admin/DashboardPage.jsx` | admin |
+| `/admin/reservas` | `pages/admin/ReservasPage.jsx` | admin |
+| `/admin/canchas` | `pages/admin/CanchasPage.jsx` | admin |
+| `/admin/config` | `pages/admin/ConfiguracionPage.jsx` | admin |
+| `/admin/cambiar-password` | `pages/admin/CambiarPasswordPage.jsx` | admin |
+| `/admin/ayuda` | `pages/admin/AyudaPage.jsx` | admin |
+
+Las rutas `/admin/*` se renderizan dentro de `AdminLayout` (sidebar más
+contenido) y redirigen al login si no hay sesión.
+
+## API
+
+Todo cuelga de `/api`. La documentación interactiva está en `/docs` con el
+backend levantado.
+
+| Método | Ruta | Acceso | Para qué |
+|---|---|---|---|
+| GET | `/api/config` | público | datos del club (el admin también puede hacer `PATCH`) |
+| GET | `/api/canchas` | público | canchas activas |
+| GET | `/api/disponibilidad` | público | turnos libres de un día |
+| POST | `/api/reservas` | público | crear una reserva pendiente |
+| POST | `/api/auth/login` | público | obtener el JWT |
+| POST | `/api/auth/forgot-password` | público | enviar el email de recuperación |
+| POST | `/api/auth/password/reset` | público | definir la contraseña nueva con el token |
+| GET | `/api/auth/me` | admin | datos del admin logueado |
+| GET | `/api/reservas?filtro=&busqueda=` | admin | listar (`hoy`, `proximas` o `todas`) |
+| GET | `/api/reservas/pendientes/count` | admin | cantidad de pendientes |
+| PATCH | `/api/reservas/{id}/confirmar` | admin | confirmar la seña |
+| PATCH | `/api/reservas/{id}/cancelar` | admin | cancelar |
+| GET | `/api/canchas/grilla?fecha=` | admin | grilla de todas las canchas |
+| GET/POST/PATCH/DELETE | `/api/turnos-fijos` | admin | turnos fijos recurrentes |
+| GET/POST/DELETE | `/api/bloqueos-puntuales` | admin | bloqueos de un turno puntual |
+
+El cambio de contraseña desde el panel usa el mismo enlace por email que la
+recuperación: no hay un endpoint para cambiarla con la sesión iniciada.
+
+## Diseño y estilos
+
+- Los colores son **tokens** en `:root` de
+  [frontend/src/index.css](frontend/src/index.css) (`--bg`, `--panel`,
+  `--border`, `--text`, `--accent`, `--success`, `--danger`, etc.). No uses
+  colores sueltos en los `.css` de las páginas: usá siempre `var(--token)`.
+- Estética tecnológica y minimalista, con los colores del sistema e íconos de
+  `lucide-react`.
+- El panel de administración se usa en una PC del club, así que está
+  optimizado para escritorio. La página `/reservar` es mobile-first.
+- Los componentes reutilizables (botón, selector de fecha, etc.) están en
+  `components/ui/`. Antes de crear uno nuevo, fijate si ya existe ahí.
+
+## Guías para agregar cosas
+
+### Un endpoint nuevo
+
+1. Definí los esquemas de entrada y salida en `schemas.py`.
+2. Agregá la función en el router que corresponda, o creá uno en `routers/` y
+   registralo en `main.py` con `prefix="/api"`.
+3. Pedí el tenant como dependencia (`AdminTenant` para el panel,
+   `PublicTenant` para lo público) y **filtrá siempre por
+   `tenant.club.id`**.
+4. Probalo en `/docs` o con `curl.exe` usando el header `Host` del club.
+
+### Un campo o una tabla nueva en la base
+
+1. Modificá `models.py`. Si es un dato de un club, que tenga `club_id`.
+2. Generá y aplicá la migración:
+
+   ```powershell
+   cd backend
+   alembic revision --autogenerate -m "descripcion del cambio"
+   alembic upgrade head
+   ```
+
+3. Revisá el archivo generado en `alembic/versions/` antes de commitear:
+   autogenerate no detecta todo (por ejemplo, cambios en un `CheckConstraint`).
+
+No se usa `create_all`: todos los entornos se sincronizan con
+`alembic upgrade head`.
+
+### Una pantalla nueva en el panel
+
+1. Creá `pages/admin/MiPagina.jsx` y `MiPagina.css`.
+2. Si tiene piezas visuales, ponelas en `components/MiPagina/`.
+3. Registrá la ruta dentro de `<Route path="/admin">` en `App.jsx`.
+4. Agregá el link en `components/AdminLayout/AdminSidebar.jsx`.
+5. Llamá a la API con `apiFetch('/ruta')`: el token se agrega solo.
+
+## Ramas y flujo de trabajo
+
+- `main`: lo que está (o va a estar) en producción. No se trabaja directo acá.
+- `dev`: integración. Acá se junta todo lo terminado antes de pasarlo a `main`.
+- Ramas de trabajo: salen de `dev` con un nombre descriptivo
+  (`feat/panel-interno`, `fix/grilla-domingos`) y vuelven a `dev` por pull
+  request.
+- Cuando `dev` está probado, se abre un pull request de `dev` a `main`.
 
 ```powershell
-docker compose exec backend python -m app.commands.create_club `
-  --name "Club Las Palmas" `
-  --subdomain las-palmas `
-  --username admin `
-  --email admin@clublaspalmas.com
+git checkout dev
+git pull
+git checkout -b feat/mi-cambio
+# ...trabajar y commitear...
+git push -u origin feat/mi-cambio
 ```
 
-No se debe agregar `--password` en comandos que puedan quedar guardados en el
-historial de la terminal; es preferible que el comando solicite la contraseña.
-
-### Frontend
-
-En otra terminal:
-
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-La aplicación queda disponible en `http://<subdominio>.localhost:5173`. El proxy de Vite
-redirige `/api` al backend local.
-
-## Comandos de calidad
+## Calidad y CI
 
 ```powershell
 cd frontend
@@ -264,32 +442,20 @@ npm run lint
 npm run build
 ```
 
-El backend no incluye todavía una suite de tests automatizados. Como mínimo,
-se puede comprobar que sus módulos compilan con:
-
 ```powershell
 cd backend
 python -m compileall app
 ```
 
-## Migraciones
-
-Cada cambio de modelo debe incluir una migración nueva:
-
-```powershell
-cd backend
-alembic revision --autogenerate -m "descripcion del cambio"
-alembic upgrade head
-```
-
-No se usa `create_all` para crear el esquema: los entornos deben sincronizarse
-con `alembic upgrade head`.
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) corre estos mismos
+chequeos en cada push y pull request. El backend todavía no tiene tests
+automatizados.
 
 ## Configuración y seguridad
 
-Los valores sensibles se configuran mediante variables de entorno. Nunca
-commitees `.env`, contraseñas reales, tokens o datos de clientes. Los valores
-de `.env.example` son solo una plantilla.
+Los valores sensibles van en variables de entorno. Nunca subas `.env`,
+contraseñas, tokens ni datos de clientes. `.env.example` es solo una
+plantilla.
 
 Antes de un despliegue real, cambiá especialmente:
 
@@ -299,54 +465,22 @@ Antes de un despliegue real, cambiá especialmente:
 
 Más información en [SECURITY.md](SECURITY.md).
 
-## API
-
-La documentación interactiva está en `/docs` cuando el backend está activo.
-Los endpoints públicos principales son `/api/config`, `/api/canchas`,
-`/api/disponibilidad` y `/api/reservas`. Los endpoints de administración
-requieren `Authorization: Bearer <token>`.
-
-### Recuperación de contraseña
-
-El frontend conecta el flujo de recuperación con los endpoints existentes del
-backend:
-
-- `/recuperar-password` solicita el email del administrador y envía el pedido a
-  `POST /api/auth/forgot-password`.
-- `/reset-password?token=...` permite definir la nueva contraseña y envía el
-  token junto con `new_password` a `POST /api/auth/password/reset`.
-- El login incluye el enlace para iniciar la recuperación.
-- El panel administrativo incluye `Cambiar contraseña`, que inicia el mismo
-  flujo por email.
-
-La página no almacena tokens ni contraseñas en el navegador. La contraseña se
-valida localmente para exigir al menos 8 caracteres y confirmar ambos campos;
-la validación definitiva continúa siendo responsabilidad del backend.
-
-## Dashboard administrativo
-
-La pantalla `/admin` funciona como resumen operativo y no requiere endpoints
-nuevos ni tablas adicionales. Al abrirla, consulta en paralelo:
-
-- `GET /api/reservas?filtro=hoy` para construir la agenda del día y contar las
-  reservas activas y confirmadas;
-- `GET /api/reservas/pendientes/count` para mostrar el total global de reservas
-  pendientes de confirmación.
-
-La información se actualiza automáticamente cada 30 segundos. Las reservas en
-estado `CANCELADA` o `EXPIRADA` no se muestran en la agenda ni se incluyen en
-los totales de reservas activas. Si no hay reservas, se muestra un estado vacío
-en lugar de datos de ejemplo.
-
 ## Estado del proyecto
 
-La implementación actual cubre el alcance funcional de la v1 descrito en
-[PLAN.md](PLAN.md). Quedan fuera de esta versión las cuentas de clientes,
-roles múltiples, pagos online, notificaciones y reportes.
+Implementado: el alcance de la v1 de [PLAN.md](PLAN.md), multi-club con
+suscripciones y el rediseño completo del panel y de la página de reservas.
+
+Próximos pasos previstos:
+
+- Panel interno de la plataforma para gestionar clubes sin comandos.
+- Personalización por club (logo y color de acento en la página de reservas).
+- Rebranding de la landing con el diseño nuevo y un club demo.
+- Seña online con Mercado Pago, opcional por club.
+- Tests del backend, backups y monitoreo antes de producción.
 
 ## Licencia
 
 Código publicado bajo una licencia personalizada de derechos reservados.
-Permite únicamente la consulta, evaluación y demostración del proyecto.
-No se permite su uso comercial, redistribución, modificación ni creación de
-trabajos derivados sin autorización previa y expresa. Ver [LICENSE](LICENSE).
+Permite únicamente la consulta, evaluación y demostración del proyecto. No se
+permite su uso comercial, redistribución, modificación ni creación de trabajos
+derivados sin autorización previa y expresa. Ver [LICENSE](LICENSE).
