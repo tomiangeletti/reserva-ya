@@ -1,4 +1,4 @@
-import { aMinutos, duracionLegible, formatoPrecio, minutosDelDia } from './tiempo'
+import { aMinutos, duracionLegible, formatoPrecio, minutosDelDia } from '../../utils/tiempo'
 
 function Kpi({ etiqueta, children, detalle }) {
   return (
@@ -10,9 +10,14 @@ function Kpi({ etiqueta, children, detalle }) {
   )
 }
 
-/** Indicadores del día: ocupación, por confirmar, próximo turno e ingreso estimado. */
-function DashboardKpis({ grilla, pendientes, precio, ahora, cargando }) {
-  const slots = grilla.flatMap((cancha) => cancha.slots.map((slot) => ({ ...slot, cancha: cancha.cancha_nombre })))
+/**
+ * Indicadores del día: ocupación, por confirmar, próximo turno e ingreso estimado.
+ * `grilla` o `pendientes` en null = todavía no cargaron (o fallaron): ese indicador muestra "—".
+ * "Por confirmar" usa `totalPendientes`, el mismo número que el sidebar (pendientes de cualquier fecha).
+ */
+function DashboardKpis({ grilla, pendientes, totalPendientes, precio, ahora }) {
+  const sinGrilla = grilla === null
+  const slots = (grilla ?? []).flatMap((cancha) => cancha.slots.map((slot) => ({ ...slot, cancha: cancha.cancha_nombre })))
   const ocupados = slots.filter((slot) => slot.estado !== 'libre')
   const porcentaje = slots.length ? Math.round((ocupados.length / slots.length) * 100) : 0
 
@@ -21,33 +26,35 @@ function DashboardKpis({ grilla, pendientes, precio, ahora, cargando }) {
     .filter((slot) => aMinutos(slot.hora_inicio) > minutoActual)
     .sort((a, b) => aMinutos(a.hora_inicio) - aMinutos(b.hora_inicio))[0]
 
-  const senias = pendientes.reduce((total, reserva) => total + Number(reserva.monto_senia), 0)
+  const cantidad = totalPendientes ?? pendientes?.length ?? null
+  const senias = (pendientes ?? []).reduce((total, reserva) => total + Number(reserva.monto_senia), 0)
+  let detallePendientes = null
+  if (cantidad === 0) detallePendientes = 'Todo al día'
+  else if (pendientes && cantidad > pendientes.length) detallePendientes = 'Incluye días anteriores'
+  else if (cantidad !== null && pendientes?.length) detallePendientes = `${formatoPrecio(senias)} en señas`
   const vacio = <span className="dash-mono">—</span>
 
   return (
     <section className="dash-kpis" aria-label="Resumen del día">
       <Kpi
         etiqueta="Ocupación de hoy"
-        detalle={cargando ? null : `${ocupados.length} de ${slots.length} turnos`}
+        detalle={sinGrilla ? null : `${ocupados.length} de ${slots.length} turnos`}
       >
-        {cargando ? vacio : <span className="dash-mono">{porcentaje}%</span>}
+        {sinGrilla ? vacio : <span className="dash-mono">{porcentaje}%</span>}
         <div className="dash-barra" role="presentation">
-          <div className="dash-barra-relleno" style={{ width: `${cargando ? 0 : porcentaje}%` }} />
+          <div className="dash-barra-relleno" style={{ width: `${sinGrilla ? 0 : porcentaje}%` }} />
         </div>
       </Kpi>
 
-      <Kpi
-        etiqueta="Por confirmar"
-        detalle={cargando ? null : pendientes.length ? `${formatoPrecio(senias)} en señas` : 'Todo al día'}
-      >
-        {cargando ? vacio : <span className={`dash-mono ${pendientes.length ? 'dash-alerta' : ''}`}>{pendientes.length}</span>}
+      <Kpi etiqueta="Por confirmar" detalle={detallePendientes}>
+        {cantidad === null ? vacio : <span className={`dash-mono ${cantidad ? 'dash-alerta' : ''}`}>{cantidad}</span>}
       </Kpi>
 
       <Kpi
         etiqueta="Próximo turno"
-        detalle={cargando ? null : proximo ? `${proximo.cancha}, ${proximo.nombre ?? proximo.motivo ?? 'sin nombre'}` : 'No hay más turnos hoy'}
+        detalle={sinGrilla ? null : proximo ? `${proximo.cancha}, ${proximo.nombre ?? proximo.motivo ?? 'sin nombre'}` : 'No hay más turnos hoy'}
       >
-        {cargando || !proximo ? vacio : (
+        {sinGrilla || !proximo ? vacio : (
           <>
             <span className="dash-mono">{proximo.hora_inicio.slice(0, 5)}</span>
             <span className="dash-kpi-chip">en {duracionLegible(aMinutos(proximo.hora_inicio) - minutoActual)}</span>
@@ -57,9 +64,9 @@ function DashboardKpis({ grilla, pendientes, precio, ahora, cargando }) {
 
       <Kpi
         etiqueta="Ingreso estimado de hoy"
-        detalle={cargando || !precio ? null : `${ocupados.length} turnos a ${formatoPrecio(precio)}`}
+        detalle={sinGrilla || !precio ? null : `${ocupados.length} turnos a ${formatoPrecio(precio)}`}
       >
-        {cargando || !precio ? vacio : <span className="dash-mono">{formatoPrecio(ocupados.length * Number(precio))}</span>}
+        {sinGrilla || !precio ? vacio : <span className="dash-mono">{formatoPrecio(ocupados.length * Number(precio))}</span>}
       </Kpi>
     </section>
   )

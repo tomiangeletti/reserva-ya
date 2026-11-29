@@ -7,6 +7,7 @@ import DashboardPage from './pages/admin/DashboardPage'
 import CanchasPage from './pages/admin/CanchasPage'
 import ConfiguracionPage from './pages/admin/ConfiguracionPage'
 import AyudaPage from './pages/admin/AyudaPage'
+import CambiarPasswordPage from './pages/admin/CambiarPasswordPage'
 import LoginPage from './pages/admin/LoginPage'
 import PasswordResetPage from './pages/admin/PasswordResetPage'
 import ReservasPage from './pages/admin/ReservasPage'
@@ -31,7 +32,7 @@ function App() {
             <Route path="reservas" element={<ReservasPage />} />
             <Route path="canchas" element={<CanchasPage />} />
             <Route path="config" element={<ConfiguracionPage />} />
-            <Route path="cambiar-password" element={<PasswordResetPage />} />
+            <Route path="cambiar-password" element={<CambiarPasswordPage />} />
             <Route path="ayuda" element={<AyudaPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />

@@ -12,8 +12,8 @@ export function AuthProvider({ children }) {
     () => ({
       token,
       isAuthenticated: Boolean(token),
-      login: (newToken) => {
-        setToken(newToken)
+      login: (newToken, recordar = true) => {
+        setToken(newToken, recordar)
         setTokenState(newToken)
       },
       logout: () => {

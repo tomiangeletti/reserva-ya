@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-import { aMinutos, minutosDelDia } from './tiempo'
+import { aMinutos, minutosDelDia } from '../../utils/tiempo'
 
 const ESTADOS = {
   reserva_confirmada: 'Confirmada',

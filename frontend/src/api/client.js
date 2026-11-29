@@ -3,15 +3,22 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? '/api'
 export const TOKEN_KEY = 'eltunel_token'
 
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY)
+  return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY)
 }
 
-export function setToken(token) {
-  localStorage.setItem(TOKEN_KEY, token)
+/**
+ * Guarda el token. Con `recordar` (por defecto) queda en localStorage y
+ * sobrevive al cerrar el navegador; sin él va a sessionStorage y la sesión
+ * termina al cerrar la pestaña (útil en una computadora compartida).
+ */
+export function setToken(token, recordar = true) {
+  clearToken()
+  ;(recordar ? localStorage : sessionStorage).setItem(TOKEN_KEY, token)
 }
 
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
+  sessionStorage.removeItem(TOKEN_KEY)
 }
 
 export class ApiError extends Error {

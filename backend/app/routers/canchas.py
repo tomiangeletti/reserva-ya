@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -21,5 +21,5 @@ def listar_canchas(
             Cancha.activo.is_(True),
             Cancha.club_id == tenant.club.id,
         )
-        .order_by(Cancha.id)
+        .order_by(func.length(Cancha.nombre), Cancha.nombre)
     ).all()

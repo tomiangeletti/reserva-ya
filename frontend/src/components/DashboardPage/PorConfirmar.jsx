@@ -1,16 +1,10 @@
 import { useState } from 'react'
 import { MessageCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 import Button2 from '../ui/button-2'
-import { cuentaRegresiva, diaRelativo, formatoPrecio } from './tiempo'
-
-/** Link de WhatsApp: los números locales de 10 dígitos llevan el prefijo de Argentina (549). */
-function linkWhatsApp(reserva, club) {
-  const digitos = reserva.telefono_cliente.replace(/\D/g, '')
-  const numero = digitos.length === 10 ? `549${digitos}` : digitos
-  const texto = `Hola ${reserva.nombre_cliente}, te escribimos de ${club} por tu reserva del ${diaRelativo(reserva.fecha)} a las ${reserva.hora_inicio.slice(0, 5)} hs.`
-  return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`
-}
+import { cuentaRegresiva, diaRelativo, formatoPrecio } from '../../utils/tiempo'
+import { linkWhatsApp } from '../../utils/whatsapp'
 
 function Fila({ reserva, club, ahora, ocupado, onConfirmar, onCancelar }) {
   const [preguntando, setPreguntando] = useState(false)
@@ -54,15 +48,21 @@ function Fila({ reserva, club, ahora, ocupado, onConfirmar, onCancelar }) {
 }
 
 /** Reservas pendientes de seña, con vencimiento y acciones. */
-function PorConfirmar({ pendientes, club, ahora, ocupado, onConfirmar, onCancelar }) {
+function PorConfirmar({ pendientes, anteriores = 0, club, ahora, ocupado, onConfirmar, onCancelar }) {
   return (
     <section className="dash-panel" aria-labelledby="dash-pendientes">
       <header className="dash-panel-cabecera">
         <h2 className="dash-panel-titulo" id="dash-pendientes">Por confirmar</h2>
         <span className="dash-tenue">Se liberan solas si la seña no llega a tiempo</span>
       </header>
+      {anteriores > 0 && (
+        <p className="dash-aviso">
+          {anteriores === 1 ? 'Hay 1 reserva pendiente' : `Hay ${anteriores} reservas pendientes`} de días anteriores.{' '}
+          <Link className="dash-link" to="/admin/reservas">{anteriores === 1 ? 'Revisala en Reservas' : 'Revisalas en Reservas'}</Link>
+        </p>
+      )}
       {pendientes.length === 0 ? (
-        <p className="dash-vacio">No hay señas esperando. Las reservas nuevas aparecen acá.</p>
+        anteriores === 0 && <p className="dash-vacio">No hay señas esperando. Las reservas nuevas aparecen acá.</p>
       ) : (
         <ul className="dash-pendientes">
           {pendientes.map((reserva) => (

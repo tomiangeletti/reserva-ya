@@ -1,4 +1,4 @@
-import { aMinutos, deMinutos, duracionLegible, minutosDelDia } from './tiempo'
+import { aMinutos, deMinutos, duracionLegible, minutosDelDia } from '../../utils/tiempo'
 
 const ESTADO_TEXTO = {
   reserva_confirmada: 'Reserva confirmada',

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { horaCorta } from './tiempo'
+import { horaCorta } from '../../utils/tiempo'
 
 const ETIQUETAS = {
   nueva: 'nueva',

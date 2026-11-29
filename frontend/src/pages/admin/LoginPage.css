@@ -1,166 +1,205 @@
-.login-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background:
-    radial-gradient(1200px 600px at 80% -10%, rgba(0, 195, 137, 0.1), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(0, 195, 137, 0.07), transparent 55%),
-    var(--bg);
-}
-
-.login-card {
-  width: 100%;
-  max-width: 360px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: 40px 36px 32px;
-  border-radius: 16px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-lg);
-}
+/* Login del admin: el fondo y la tarjeta están en components/ui/login-signup.css. */
 
 .login-logo {
-  max-width: 200px;
-  max-height: 96px;
-  width: auto;
-  height: auto;
-  object-fit: contain;
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.login-ir {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
   border-radius: 8px;
-}
-
-.login-brand-mark {
-  width: 64px;
-  height: 64px;
-  object-fit: contain;
-}
-
-.login-brand-name {
-  margin: -8px 0 0;
+  background: var(--panel);
   color: var(--text-h);
-  font-size: 24px;
-  letter-spacing: -0.8px;
+  font-size: 13px;
+  text-decoration: none;
+  transition: border-color 150ms;
 }
 
-.login-subtitle {
-  margin: -4px 0 8px;
-  font-size: 14px;
-  letter-spacing: 0.3px;
-  color: var(--text-muted);
-  text-transform: uppercase;
+.login-ir:hover {
+  border-color: #3a434a;
 }
 
-.login-field {
-  width: 100%;
+.login-ir:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* --- Formulario --- */
+
+.lf {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 18px;
 }
 
-.login-label {
+.lf-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lf-label {
+  color: var(--text);
   font-size: 13px;
-  font-weight: 600;
-  color: var(--text-h);
 }
 
-.login-input {
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--input-bg);
-  color: var(--text-h);
-  font-size: 15px;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.login-input-group {
+.lf-entrada {
   position: relative;
-  width: 100%;
 }
 
-.login-input-group .login-input {
-  padding-right: 44px;
-}
-
-.login-toggle-password {
+.lf-icono {
   position: absolute;
   top: 50%;
-  right: 8px;
+  left: 12px;
+  color: var(--text-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.lf-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px 0 38px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 150ms;
+}
+
+.lf-input-password {
+  padding-right: 42px;
+}
+
+.lf-input:hover {
+  border-color: #3a434a;
+}
+
+.lf-input:focus {
+  border-color: var(--accent);
+}
+
+.lf-input::placeholder {
+  color: #56616a;
+}
+
+.lf-ver {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
-  padding: 4px;
-  border: 0;
+  border: none;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
   transform: translateY(-50%);
 }
 
-.login-toggle-password:hover {
+.lf-ver:hover {
   color: var(--text-h);
 }
 
-.login-toggle-password:focus-visible {
+.lf-ver:focus-visible,
+.lf-olvide:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.lf-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Checkbox propio: el input real queda oculto pero accesible. */
+.lf-recordar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lf-recordar input {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.lf-check {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #3a434a;
   border-radius: 4px;
+  background: var(--bg);
+  color: transparent;
+  transition: background-color 150ms, border-color 150ms;
 }
 
-.login-input:focus {
-  outline: none;
+.lf-recordar input:checked + .lf-check {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-bg);
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 
-.login-error {
-  width: 100%;
+.lf-recordar input:focus-visible + .lf-check {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lf-olvide {
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.lf-olvide:hover {
+  color: var(--text-h);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lf-error {
   margin: 0;
   padding: 10px 12px;
+  border: 1px solid var(--danger-border);
   border-radius: 8px;
   background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
   color: var(--danger);
   font-size: 13px;
 }
 
-.login-button {
+.lf .lf-boton {
   width: 100%;
-  margin-top: 4px;
-  padding: 11px 14px;
-  border: none;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-contrast);
+  min-height: 42px;
   font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: filter 0.15s, transform 0.05s;
 }
 
-.login-button:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
-.login-button:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.login-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.login-forgot {
-  color: var(--text-muted);
-  font-size: 12px;
-  text-decoration: none;
-}
-
-.login-forgot:hover {
-  color: var(--accent);
+@media (prefers-reduced-motion: reduce) {
+  .lf-input,
+  .lf-check,
+  .login-ir {
+    transition: none;
+  }
 }

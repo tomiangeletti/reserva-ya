@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import settings
@@ -233,7 +233,7 @@ def grilla_de_dia(
             Cancha.club_id == club_id,
             Cancha.activo.is_(True),
         )
-        .order_by(Cancha.id)
+        .order_by(func.length(Cancha.nombre), Cancha.nombre)
     ).all()
     return [
         {

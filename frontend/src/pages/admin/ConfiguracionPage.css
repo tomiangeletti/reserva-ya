@@ -1,197 +1,416 @@
-.config-page {
-  max-width: 760px;
+/*
+ * /admin/config con la estética de /reservar: paneles planos con filas de
+ * ajuste (texto a la izquierda, control a la derecha), bordes de 1px,
+ * radio de 8px, Geist y Geist Mono para montos, horas y alias.
+ */
+
+.cfg {
+  --cfg-mono: 'Geist Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --cfg-borde-hover: #3a434a;
+
+  max-width: 880px;
+  margin: 0 auto;
+  font-family: 'Geist', var(--sans);
 }
 
-.config-card {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 24px;
-  padding: 28px;
-  border-radius: 14px;
-  background: var(--panel);
-  border: 1px solid var(--border);
+.cfg-mono {
+  font-family: var(--cfg-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-.config-section-title {
-  margin: 8px 0 0;
-  font-size: 13px;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--text-muted);
+.cfg-cabecera {
+  margin-bottom: 24px;
 }
 
-.config-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.config-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.config-label {
-  font-size: 13px;
+.cfg-titulo {
+  margin: 0 0 6px;
+  color: var(--text-h);
+  font-size: 24px;
   font-weight: 600;
-  color: var(--text-h);
+  letter-spacing: -0.02em;
 }
 
-.config-input {
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--input-bg);
-  color: var(--text-h);
-  font-size: 15px;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.config-input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-bg);
-}
-
-.config-saved {
+.cfg-ayuda {
   margin: 0;
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 600;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.6;
 }
 
-.config-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 4px;
-}
-
-.config-save {
-  padding: 11px 18px;
-  border: none;
+.cfg-error {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: filter 0.15s, transform 0.05s;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 13px;
 }
 
-.config-save:hover:not(:disabled) {
-  filter: brightness(1.08);
+.cfg-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 20px;
 }
 
-.config-save:active:not(:disabled) {
-  transform: translateY(1px);
+/* --- Paneles --- */
+
+.cfg-panel {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
 }
 
-.config-save:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.cfg-panel-cabecera {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
 }
 
-.config-card-header {
+.cfg-panel-cabecera-accion {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
 }
 
-.turno-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-top: 18px;
-  padding: 18px;
-  border-radius: 10px;
-  background: var(--input-bg);
-  border: 1px solid var(--border);
+.cfg-panel-titulo {
+  margin: 0;
+  color: var(--text-h);
+  font-size: 15px;
+  font-weight: 600;
 }
 
-.turno-form .config-actions {
+.cfg-panel-descripcion {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* --- Filas de ajuste --- */
+
+.cfg-ajuste {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: center;
+  gap: 24px;
+  padding: 14px 18px;
+}
+
+.cfg-ajuste + .cfg-ajuste {
+  border-top: 1px solid var(--border);
+}
+
+.cfg-ajuste-etiqueta {
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cfg-ajuste-ayuda {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* --- Campos --- */
+
+.cfg-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  color-scheme: dark;
+  transition: border-color 150ms;
+}
+
+.cfg-input.cfg-mono {
+  font-family: var(--cfg-mono);
+}
+
+.cfg-input:hover:not(:disabled) {
+  border-color: var(--cfg-borde-hover);
+}
+
+.cfg-input:focus {
+  border-color: var(--accent);
+}
+
+.cfg-input:disabled {
+  opacity: 0.5;
+}
+
+.cfg-input::placeholder {
+  color: #56616a;
+}
+
+/* Campo con unidad fija ("$", "min"): el borde va en el contenedor. */
+.cfg-campo {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  transition: border-color 150ms;
+}
+
+.cfg-campo:hover {
+  border-color: var(--cfg-borde-hover);
+}
+
+.cfg-campo:focus-within {
+  border-color: var(--accent);
+}
+
+.cfg-campo .cfg-input {
+  min-height: 38px;
+  border: none;
+  background: transparent;
+}
+
+.cfg-campo-unidad {
+  padding: 0 12px;
+  color: var(--text-muted);
+  font-family: var(--cfg-mono);
+  font-size: 13px;
+}
+
+.cfg-campo-unidad:first-child {
+  padding-right: 0;
+}
+
+.cfg-campo-unidad:last-child {
+  padding-left: 0;
+}
+
+.cfg-campo-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cfg-label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* --- Vista previa de horarios --- */
+
+.cfg-vista {
+  padding: 14px 18px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 0 0 8px 8px;
+}
+
+.cfg-vista-titulo {
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.cfg-vista-horas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cfg-vista-horas li {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-h);
+  font-size: 12px;
+}
+
+/* --- Barra de guardado --- */
+
+.cfg-barra {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 10px 12px 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 16px 32px -16px rgba(0, 0, 0, 0.7);
+  color: var(--success);
+  font-size: 14px;
+}
+
+.cfg-barra.pendiente {
+  border-color: rgba(59, 130, 246, 0.45);
+  color: var(--text-h);
+}
+
+.cfg-barra-error {
+  color: var(--danger);
+}
+
+.cfg-barra-acciones {
+  display: flex;
+  gap: 8px;
+}
+
+.cfg .cfg-btn {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.cfg .btn2-content {
+  gap: 6px;
+}
+
+/* --- Turnos fijos --- */
+
+.cfg-turno-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.cfg-campo-ancho {
   grid-column: 1 / -1;
 }
 
-.turno-list {
-  list-style: none;
-  margin: 16px 0 0;
+.cfg-turno-form-acciones {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cfg-turno-form-acciones .btn2 {
+  min-height: 36px;
+  font-size: 14px;
+}
+
+.cfg-turnos {
+  margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  list-style: none;
 }
 
-.turno-item {
-  display: flex;
-  justify-content: space-between;
+.cfg-turno {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) 80px auto;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--input-bg);
-  border: 1px solid var(--border);
+  gap: 14px;
+  padding: 12px 18px;
 }
 
-.turno-info {
+.cfg-turno + .cfg-turno {
+  border-top: 1px solid var(--border);
+}
+
+.cfg-turno-punto {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #915cdb;
+}
+
+.cfg-turno.liberado .cfg-turno-punto {
+  background: var(--text-muted);
+}
+
+.cfg-turno-info {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+}
+
+.cfg-turno-nombre {
+  overflow: hidden;
+  color: var(--text-h);
   font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cfg-turno.liberado .cfg-turno-nombre {
   color: var(--text-muted);
 }
 
-.turno-info strong {
-  color: var(--text-h);
-  font-size: 15px;
+.cfg-turno-detalle {
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
-.estado-badge {
-  padding: 3px 8px;
-  border-radius: 99px;
-  font-size: 11px;
-  font-weight: 600;
-  align-self: flex-start;
-  margin-top: 2px;
-}
-
-.estado-badge.cancelada {
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
-.mini-btn {
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-h);
+.cfg-turno-estado {
+  color: var(--text-muted);
   font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
 }
 
-.mini-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+.cfg-turno:not(.liberado) .cfg-turno-estado {
+  color: #b48cf0;
 }
 
-.mini-btn.danger:hover {
-  border-color: var(--danger);
-  color: var(--danger);
+.cfg-turno-acciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
-@media (max-width: 600px) {
-  .config-grid {
-    grid-template-columns: 1fr;
+.cfg-pregunta {
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.cfg-vacio {
+  margin: 0;
+  padding: 20px 18px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* --- Carga --- */
+
+.cfg-esqueleto {
+  height: 220px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  animation: cfg-pulso 1.2s ease-in-out infinite;
+}
+
+@keyframes cfg-pulso {
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cfg-input,
+  .cfg-campo {
+    transition: none;
   }
 
-  .turno-form {
-    grid-template-columns: 1fr;
+  .cfg-esqueleto {
+    animation-duration: 2.4s;
   }
 }

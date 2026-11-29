@@ -7,7 +7,7 @@ import ConsolaActividad from '../../components/DashboardPage/ConsolaActividad'
 import DashboardKpis from '../../components/DashboardPage/DashboardKpis'
 import PorConfirmar from '../../components/DashboardPage/PorConfirmar'
 import RestoDelDia from '../../components/DashboardPage/RestoDelDia'
-import { diaRelativo, hoyISO, useAhora } from '../../components/DashboardPage/tiempo'
+import { diaRelativo, hoyISO, useAhora } from '../../utils/tiempo'
 import './DashboardPage.css'
 
 const REFRESCO_MS = 30000
@@ -43,20 +43,32 @@ function armarEventos(reservas) {
 function DashboardPage() {
   const club = useClub()
   const ahora = useAhora(1000)
-  const [datos, setDatos] = useState({ reservas: [], grilla: [], config: null })
+  // null = todavía no cargó. Cada dato se carga por separado: si uno falla, el resto se muestra igual.
+  const [datos, setDatos] = useState({ reservas: null, grilla: null, config: null, totalPendientes: null })
   const [actualizado, setActualizado] = useState(null)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
 
   const cargar = useCallback(async () => {
-    const [reservas, grilla, config] = await Promise.all([
-      apiFetch('/reservas?filtro=proximas'),
-      apiFetch(`/canchas/grilla?fecha=${hoyISO()}`),
-      apiFetch('/config'),
-    ])
-    setDatos({ reservas, grilla, config })
+    const consultas = {
+      reservas: ['las reservas', apiFetch('/reservas?filtro=proximas')],
+      grilla: ['la grilla de hoy', apiFetch(`/canchas/grilla?fecha=${hoyISO()}`)],
+      config: ['la configuración', apiFetch('/config')],
+      // Mismo número que el sidebar: todas las pendientes, de cualquier fecha.
+      totalPendientes: ['las pendientes', apiFetch('/reservas/pendientes/count').then((d) => d.count)],
+    }
+    const claves = Object.keys(consultas)
+    const resultados = await Promise.allSettled(claves.map((clave) => consultas[clave][1]))
+
+    const nuevos = {}
+    const fallas = []
+    resultados.forEach((resultado, i) => {
+      if (resultado.status === 'fulfilled') nuevos[claves[i]] = resultado.value
+      else fallas.push(`${consultas[claves[i]][0]} (${resultado.reason?.message ?? 'error'})`)
+    })
+    setDatos((previos) => ({ ...previos, ...nuevos }))
     setActualizado(new Date())
-    setError('')
+    setError(fallas.length ? `No se pudo cargar ${fallas.join(', ')}.` : '')
   }, [])
 
   useEffect(() => {
@@ -83,9 +95,10 @@ function DashboardPage() {
     }
   }
 
-  const cargando = actualizado === null
+  const grilla = datos.grilla ?? []
+  const reservas = datos.reservas ?? []
   const duracion = datos.config?.duracion_turno ?? 90
-  const pendientes = datos.reservas
+  const pendientes = reservas
     .filter((r) => r.estado === 'PENDIENTE')
     .sort((a, b) => new Date(a.expira_en ?? 0) - new Date(b.expira_en ?? 0))
   const nombreClub = club?.club_nombre || 'tu club'
@@ -104,22 +117,29 @@ function DashboardPage() {
 
       {error && <p className="dash-error" role="alert">{error}</p>}
 
-      <DashboardKpis grilla={datos.grilla} pendientes={pendientes} precio={datos.config?.precio_cancha_default} ahora={ahora} cargando={cargando} />
+      <DashboardKpis
+        grilla={datos.grilla}
+        pendientes={datos.reservas === null ? null : pendientes}
+        totalPendientes={datos.totalPendientes}
+        precio={datos.config?.precio_cancha_default}
+        ahora={ahora}
+      />
 
       <div className="dash-columnas">
         <div className="dash-principal">
-          {!cargando && datos.grilla.length > 0 && <CanchasAhora grilla={datos.grilla} duracion={duracion} ahora={ahora} />}
+          {grilla.length > 0 && <CanchasAhora grilla={grilla} duracion={duracion} ahora={ahora} />}
           <PorConfirmar
             pendientes={pendientes}
+            anteriores={Math.max(0, (datos.totalPendientes ?? 0) - pendientes.length)}
             club={nombreClub}
             ahora={ahora}
             ocupado={ocupado}
             onConfirmar={(id) => accion(id, 'confirmar')}
             onCancelar={(id) => accion(id, 'cancelar')}
           />
-          {!cargando && <RestoDelDia grilla={datos.grilla} duracion={duracion} ahora={ahora} />}
+          {datos.grilla !== null && <RestoDelDia grilla={grilla} duracion={duracion} ahora={ahora} />}
         </div>
-        <ConsolaActividad eventos={armarEventos(datos.reservas)} club={nombreClub} actualizado={actualizado} ahora={ahora} />
+        <ConsolaActividad eventos={armarEventos(reservas)} club={nombreClub} actualizado={actualizado} ahora={ahora} />
       </div>
     </div>
   )

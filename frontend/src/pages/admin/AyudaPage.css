@@ -1,196 +1,212 @@
-.ayuda-page {
-  max-width: 980px;
+/*
+ * /admin/ayuda con la estética nueva del admin. Colores de estado iguales a
+ * los de la grilla de canchas: pendiente azul, confirmada verde, reservada
+ * gris, turno fijo violeta.
+ */
+
+.ayu {
+  max-width: 1040px;
+  margin: 0 auto;
+  font-family: 'Geist', var(--sans);
 }
 
-.ayuda-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 28px;
+.ayu-mono {
+  font-family: 'Geist Mono', ui-monospace, Consolas, monospace;
 }
 
-.ayuda-kicker {
+.ayu-cabecera {
+  margin-bottom: 24px;
+}
+
+.ayu-titulo {
   margin: 0 0 6px;
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1.8px;
+  color: var(--text-h);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
-.ayuda-header-mark {
-  width: 56px;
-  height: 56px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(59, 130, 246, 0.4);
-  border-radius: 17px;
-  background: var(--accent-bg);
-  color: var(--accent);
-  font-size: 26px;
-  font-weight: 800;
+.ayu-ayuda {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
 }
 
-.ayuda-grid {
+.ayu-grilla {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  align-items: start;
 }
 
-.ayuda-card {
-  position: relative;
-  padding: 24px;
+/* --- Temas --- */
+
+.ayu-tema {
+  padding: 18px 20px;
   border: 1px solid var(--border);
-  border-radius: 16px;
-  background: linear-gradient(145deg, rgba(23, 28, 32, 0.98), rgba(18, 22, 25, 0.98));
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
-}
-
-.ayuda-card-destacada {
-  border-color: rgba(59, 130, 246, 0.35);
-  background: linear-gradient(145deg, rgba(59, 130, 246, 0.1), rgba(23, 28, 32, 0.98) 48%);
-}
-
-.ayuda-card-ancha {
-  grid-column: 1 / -1;
-}
-
-.ayuda-card-final {
-  border-color: rgba(0, 195, 137, 0.3);
-}
-
-.ayuda-numero {
-  display: block;
-  margin-bottom: 14px;
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 850;
-  letter-spacing: 1.5px;
-}
-
-.ayuda-card h2 {
-  margin: 0 0 10px;
-  color: var(--text-h);
-  font-size: 18px;
-  letter-spacing: -0.2px;
-}
-
-.ayuda-card p,
-.ayuda-card li {
+  border-radius: 8px;
+  background: var(--panel);
   color: var(--text);
   font-size: 14px;
   line-height: 1.6;
 }
 
-.ayuda-card p {
-  margin: 0 0 13px;
+.ayu-tema.ancho {
+  grid-column: 1 / -1;
 }
 
-.ayuda-card strong {
+.ayu-tema p {
+  margin: 0 0 10px;
+}
+
+.ayu-tema strong {
   color: var(--text-h);
+  font-weight: 600;
 }
 
-.ayuda-card ol,
-.ayuda-card ul {
-  margin: 0;
-  padding-left: 20px;
+.ayu-tema a {
+  color: var(--accent-hover);
+  text-decoration: none;
 }
 
-.ayuda-card li + li {
-  margin-top: 6px;
+.ayu-tema a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.ayuda-nota {
-  margin-top: 16px !important;
-  padding-top: 13px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  color: var(--text-muted) !important;
-  font-size: 13px !important;
+.ayu-tema a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
-.ayuda-estados {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 22px;
-  margin: 16px 0 6px;
-}
-
-.ayuda-estados div {
+.ayu-tema-titulo {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1.45;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  color: var(--text-h);
+  font-size: 15px;
+  font-weight: 600;
 }
 
-.ayuda-estado-dot {
-  width: 9px;
-  height: 9px;
-  flex: 0 0 9px;
-  margin-top: 5px;
-  border-radius: 50%;
-  background: var(--text-muted);
+.ayu-tema-titulo svg {
+  color: var(--text-muted);
 }
 
-.ayuda-estado-dot.pendiente {
-  background: #60a5fa;
-}
-
-.ayuda-estado-dot.confirmada,
-.ayuda-estado-dot.reservada {
-  background: var(--success);
-}
-
-.ayuda-estado-dot.fijo {
-  background: #915cdb;
-}
-
-.ayuda-alerta {
+/* Pasos numerados con números en Geist Mono. */
+.ayu-pasos {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  margin-top: 18px;
-  padding: 13px 15px;
-  border-left: 3px solid var(--success);
-  border-radius: 0 10px 10px 0;
-  background: var(--success-bg);
-  color: var(--text);
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+}
+
+/* El número va posicionado aparte para que el texto (con links y negritas) fluya normal. */
+.ayu-pasos li {
+  position: relative;
+  min-height: 22px;
+  padding-left: 34px;
+  counter-increment: paso;
+}
+
+.ayu-pasos li::before {
+  content: counter(paso);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-family: 'Geist Mono', ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.ayu-lista {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+
+.ayu-lista li + li {
+  margin-top: 4px;
+}
+
+.ayu-nota {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
   font-size: 13px;
 }
 
-.ayuda-alerta strong {
-  color: var(--success);
+.ayu-tema .ayu-nota {
+  margin: 0;
 }
 
-@media (max-width: 800px) {
-  .ayuda-grid {
-    grid-template-columns: 1fr;
-  }
+/* --- Estados --- */
 
-  .ayuda-card-ancha {
-    grid-column: auto;
-  }
+.ayu-estados {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
 }
 
-@media (max-width: 560px) {
-  .ayuda-header {
-    align-items: flex-start;
-  }
+.ayu-estado {
+  --punto: var(--text-muted);
 
-  .ayuda-header-mark {
-    width: 44px;
-    height: 44px;
-    border-radius: 13px;
-    font-size: 21px;
-  }
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
 
-  .ayuda-card {
-    padding: 20px;
-  }
+.ayu-estado.pendiente { --punto: var(--accent); }
+.ayu-estado.confirmada { --punto: var(--success); }
+.ayu-estado.reservada { --punto: var(--text); }
+.ayu-estado.fijo { --punto: #915cdb; }
 
-  .ayuda-estados {
-    grid-template-columns: 1fr;
-  }
+.ayu-estado-nombre {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-h);
+  font-weight: 500;
+}
+
+.ayu-estado-nombre::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--punto);
+}
+
+.ayu-estado-detalle {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ayu-aviso {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
 }

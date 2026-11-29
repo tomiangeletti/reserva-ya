@@ -1,46 +1,70 @@
-import { Link } from 'react-router-dom'
-import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Check, Eye, EyeOff, Lock, User } from 'lucide-react'
 
-import { useClub } from '../../api/club'
+import Button2 from '../ui/button-2'
 
-function LoginForm({ username, password, error, loading, onUsernameChange, onPasswordChange, onSubmit }) {
-  const [isVisible, setIsVisible] = useState(false)
-  const club = useClub()
+function LoginForm({ username, password, recordar, error, loading, onUsernameChange, onPasswordChange, onRecordarChange, onSubmit }) {
+  const [visible, setVisible] = useState(false)
 
   return (
-    <form className="login-card" onSubmit={onSubmit}>
-      <img className="login-brand-mark" src="/favicon-ry.svg" alt="RY" />
-      <h1 className="login-brand-name">{club?.club_nombre || 'Reservas ya'}</h1>
-      <p className="login-subtitle">Panel de administración</p>
-      <label className="login-field">
-        <span className="login-label">Usuario</span>
-        <input className="login-input" value={username} onChange={(e) => onUsernameChange(e.target.value)} autoFocus autoComplete="username" required />
-      </label>
-      <label className="login-field">
-        <span className="login-label">Contraseña</span>
-        <div className="login-input-group">
+    <form className="lf" onSubmit={onSubmit}>
+      <div className="lf-campo">
+        <label className="lf-label" htmlFor="login-usuario">Usuario</label>
+        <div className="lf-entrada">
+          <User className="lf-icono" size={16} aria-hidden="true" />
           <input
-            className="login-input"
-            type={isVisible ? "text" : "password"}
+            id="login-usuario"
+            className="lf-input"
+            value={username}
+            onChange={(e) => onUsernameChange(e.target.value)}
+            placeholder="admin"
+            autoComplete="username"
+            autoFocus
+            required
+          />
+        </div>
+      </div>
+
+      <div className="lf-campo">
+        <label className="lf-label" htmlFor="login-password">Contraseña</label>
+        <div className="lf-entrada">
+          <Lock className="lf-icono" size={16} aria-hidden="true" />
+          <input
+            id="login-password"
+            className="lf-input lf-input-password"
+            type={visible ? 'text' : 'password'}
             value={password}
             onChange={(e) => onPasswordChange(e.target.value)}
+            placeholder="••••••••"
             autoComplete="current-password"
             required
           />
           <button
             type="button"
-            className="login-toggle-password"
-            onClick={() => setIsVisible(!isVisible)}
-            aria-label={isVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            className="lf-ver"
+            onClick={() => setVisible((v) => !v)}
+            aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
           >
-            {isVisible ? <EyeOff size={20} /> : <Eye size={20} />}
+            {visible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
           </button>
         </div>
-      </label>
-      {error && <p className="login-error">{error}</p>}
-      <button className="login-button" type="submit" disabled={loading}>{loading ? 'Ingresando…' : 'Ingresar'}</button>
-      <Link className="login-forgot" to="/recuperar-password">¿Olvidaste tu contraseña?</Link>
+      </div>
+
+      <div className="lf-fila">
+        <label className="lf-recordar" title="Si lo destildás, la sesión se cierra al cerrar el navegador">
+          <input type="checkbox" checked={recordar} onChange={(e) => onRecordarChange(e.target.checked)} />
+          <span className="lf-check" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
+          Recordarme
+        </label>
+        <Link className="lf-olvide" to="/recuperar-password">¿Olvidaste tu contraseña?</Link>
+      </div>
+
+      {error && <p className="lf-error" role="alert">{error}</p>}
+
+      <Button2 type="submit" className="btn2-primary btn2-destello lf-boton" disabled={loading}>
+        {loading ? 'Ingresando…' : 'Ingresar'}
+      </Button2>
     </form>
   )
 }

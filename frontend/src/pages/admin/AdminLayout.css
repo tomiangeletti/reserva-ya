@@ -190,20 +190,8 @@
   padding: 40px;
 }
 
-.admin-title {
-  margin: 0 0 8px;
-  font-size: 28px;
-  color: var(--text-h);
-}
 
-.admin-hint {
-  margin: 0;
-  color: var(--text-muted);
-}
 
-.admin-error {
-  color: var(--danger);
-}
 
 @media (max-width: 800px) {
   .admin-shell {
