@@ -12,10 +12,16 @@ import LoginPage from './pages/admin/LoginPage'
 import PasswordResetPage from './pages/admin/PasswordResetPage'
 import ReservasPage from './pages/admin/ReservasPage'
 import NotFoundPage from './pages/notfound/NotFoundPage'
+import PlataformaApp from './pages/plataforma/PlataformaApp'
 import PrivacidadPage from './pages/privacidad/PrivacidadPage'
 import ReservarPage from './pages/reservar/ReservarPage'
 
+// El subdominio "panel" es el panel interno de la plataforma; cualquier otro es un club.
+const ES_PANEL_PLATAFORMA = window.location.hostname.split('.')[0] === 'panel'
+
 function App() {
+  if (ES_PANEL_PLATAFORMA) return <PlataformaApp />
+
   return (
     <ClubProvider>
     <AuthProvider>

@@ -27,6 +27,12 @@ DEFAULT_OPENING_TIME = time(9, 0)
 DEFAULT_CLOSING_TIME = time(23, 0)
 
 _SUBDOMAIN_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# Subdominios que no puede usar un club: el panel interno y nombres que
+# conviene dejar libres para la plataforma.
+RESERVED_SUBDOMAINS = frozenset(
+    {"panel", "www", "api", "admin", "app", "mail", "soporte", "demo", "static"}
+)
+MAX_TRIAL_EXTENSION_DAYS = 90
 
 
 class ClubProvisioningError(ValueError):
@@ -91,6 +97,16 @@ def _subscription_values(plan: str, now: datetime) -> dict:
     }
 
 
+def check_subdomain_available(subdomain: str) -> str:
+    """Normaliza el subdominio y rechaza los reservados de la plataforma."""
+    subdomain = normalize_subdomain(subdomain)
+    if subdomain in RESERVED_SUBDOMAINS:
+        raise ClubProvisioningError(
+            f"El subdominio '{subdomain}' está reservado para la plataforma."
+        )
+    return subdomain
+
+
 def create_club(
     db: Session,
     *,
@@ -126,7 +142,7 @@ def create_club(
     except ConfiguracionHorariaInvalida as exc:
         raise ClubProvisioningError(str(exc)) from exc
 
-    subdomain = normalize_subdomain(subdomain)
+    subdomain = check_subdomain_available(subdomain)
     username = normalize_username(username)
     email = normalize_email(email)
 
@@ -231,6 +247,38 @@ def activate_basic(db: Session, subdomain: str) -> Club:
     subscription.trial_expira_en = None
     subscription.activada_en = now
     subscription.expira_en = None
+    subscription.updated_at = now
+    return club
+
+
+def extend_trial(db: Session, subdomain: str, days: int) -> Club:
+    """Suma días a la prueba de un club Free.
+
+    Si la prueba ya venció, los días se cuentan desde hoy. Si el club estaba
+    suspendido, sigue suspendido: extender no lo reactiva.
+    """
+    if not 1 <= days <= MAX_TRIAL_EXTENSION_DAYS:
+        raise ClubProvisioningError(
+            f"Se pueden sumar entre 1 y {MAX_TRIAL_EXTENSION_DAYS} días."
+        )
+    club = get_club_by_subdomain(db, subdomain)
+    subscription = db.scalar(
+        select(ClubSuscripcion).where(ClubSuscripcion.club_id == club.id)
+    )
+    if subscription is None:
+        raise ClubProvisioningError("El club no tiene una suscripción configurada.")
+    if subscription.plan != "FREE":
+        raise ClubProvisioningError("Solo se puede extender la prueba de un club Free.")
+
+    now = _now()
+    base = subscription.trial_expira_en
+    if base is None or base < now:
+        base = now
+    subscription.trial_expira_en = base + timedelta(days=days)
+    if subscription.trial_inicia_en is None:
+        subscription.trial_inicia_en = now
+    if subscription.estado == "EXPIRADO":
+        subscription.estado = "TRIAL"
     subscription.updated_at = now
     return club
 

@@ -171,3 +171,94 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str
     new_password: str = Field(min_length=8)
+
+
+# ---------- Panel interno de la plataforma ----------
+PLAN_CLUB = ("FREE", "BASICO")
+
+
+class PlataformaLoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class PlataformaMe(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    email: str
+    nombre: str
+
+
+class PlataformaClubResumen(BaseModel):
+    """Una fila del listado de clubes."""
+
+    id: UUID
+    nombre: str
+    subdominio: str
+    url: str
+    plan: str
+    # Estado guardado en la base y estado real (por ejemplo, TRIAL con la
+    # prueba vencida se muestra como VENCIDO).
+    estado: str
+    estado_efectivo: str
+    trial_expira_en: datetime | None
+    activada_en: datetime | None
+    creado_en: datetime
+    admin_username: str | None
+    admin_email: str | None
+    ultimo_login_en: datetime | None
+    canchas: int
+    reservas_30d: int
+
+
+class PlataformaAccionOut(BaseModel):
+    id: UUID
+    accion: str
+    detalle: str | None
+    usuario: str | None
+    created_at: datetime
+
+
+class PlataformaClubConfig(BaseModel):
+    direccion: str
+    alias_transferencia: str
+    telefono_whatsapp: str
+    precio_cancha: Decimal
+    monto_senia: Decimal
+    hora_apertura: time
+    hora_cierre: time
+    duracion_turno: int
+
+
+class PlataformaClubDetalle(PlataformaClubResumen):
+    observaciones: str | None
+    trial_inicia_en: datetime | None
+    reservas_confirmadas_30d: int
+    reservas_vencidas_30d: int
+    config: PlataformaClubConfig | None
+    acciones: list[PlataformaAccionOut]
+
+
+class PlataformaClubCrear(BaseModel):
+    nombre: str = Field(min_length=1, max_length=150)
+    subdominio: str = Field(min_length=1, max_length=80)
+    admin_username: str = Field(min_length=3, max_length=50)
+    admin_email: EmailStr
+    plan: str = Field(default="FREE", pattern="^(FREE|BASICO)$")
+    canchas: int = Field(default=3, ge=1, le=50)
+    duracion_turno: int = Field(default=90, ge=30, le=240)
+
+
+class PlataformaClubCreado(BaseModel):
+    club: PlataformaClubDetalle
+    # Se muestra una sola vez para pasársela al dueño del club.
+    password_temporal: str
+
+
+class PlataformaExtenderPrueba(BaseModel):
+    dias: int = Field(ge=1, le=90)
+
+
+class PlataformaNotas(BaseModel):
+    observaciones: str = Field(default="", max_length=500)

@@ -36,6 +36,9 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
             detail='Usuario no encontrado.'
         )
 
+    admin.ultimo_login_en = datetime.now(timezone.utc)
+    db.commit()
+
     return Token(access_token=create_access_token(str(admin.id)))
 
 

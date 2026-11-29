@@ -430,3 +430,52 @@ class ClubSuscripcion(Base):
     )
 
     club: Mapped[Club] = relationship(back_populates="suscripcion")
+
+
+class PlataformaUsuario(Base):
+    """Usuario del panel interno de la plataforma (no pertenece a ningún club)."""
+
+    __tablename__ = "plataforma_usuarios"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    nombre: Mapped[str] = mapped_column(String(100), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    ultimo_login_en: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+
+class PlataformaAccion(Base):
+    """Registro de lo que hace cada usuario de la plataforma sobre los clubes."""
+
+    __tablename__ = "plataforma_acciones"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    usuario_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("plataforma_usuarios.id", ondelete="SET NULL"),
+    )
+    club_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("clubs.id", ondelete="CASCADE"),
+        index=True,
+    )
+    accion: Mapped[str] = mapped_column(String(50), nullable=False)
+    detalle: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        nullable=False,
+        index=True,
+        default=lambda: datetime.now(timezone.utc),
+    )
+
+    usuario: Mapped["PlataformaUsuario | None"] = relationship()

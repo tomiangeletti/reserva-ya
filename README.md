@@ -19,7 +19,8 @@ canchas y turnos desde el panel.
 - [Requisitos](#requisitos)
 - [Ejecución con Docker](#ejecución-con-docker)
 - [Desarrollo local](#desarrollo-local)
-- [Gestión manual de clubes](#gestión-manual-de-clubes)
+- [Panel interno de la plataforma](#panel-interno-de-la-plataforma)
+- [Comandos de gestión de clubes](#comandos-de-gestión-de-clubes)
 - [Rutas del frontend](#rutas-del-frontend)
 - [API](#api)
 - [Diseño y estilos](#diseño-y-estilos)
@@ -51,6 +52,14 @@ canchas y turnos desde el panel.
 - Login con opción "Recordarme" (si se destilda, la sesión se cierra al cerrar
   el navegador), recuperación y cambio de contraseña por email.
 - Página de ayuda.
+
+**Panel interno de la plataforma** (`panel.<dominio>`, uso propio)
+
+- Listado de clubes con estado de suscripción, último acceso del admin y
+  reservas de los últimos 30 días, con filtros y búsqueda.
+- Alta de clubes con contraseña temporal y mensaje listo para mandarle al dueño.
+- Ficha de cada club: activar Básico, extender la prueba, suspender, reactivar,
+  notas internas e historial de cambios.
 
 **Plataforma**
 
@@ -87,6 +96,24 @@ En el frontend, [frontend/src/api/club.jsx](frontend/src/api/club.jsx)
 (`ClubProvider` / `useClub`) consulta `/api/config` al iniciar. Si el club no
 está disponible, la app muestra solo un aviso genérico.
 
+### Panel interno (plataforma)
+
+El subdominio `panel` (configurable con `PLATAFORMA_SUBDOMINIO`) está
+reservado: ningún club puede usarlo, y es el único host donde responden los
+endpoints `/api/plataforma/*`. Desde el subdominio de un club devuelven 404.
+
+- Los usuarios del panel están en su propia tabla (`plataforma_usuarios`), no
+  en la de administradores de club.
+- Los JWT llevan un `scope`: `club` o `plataforma`. Un token de un club no sirve
+  en el panel y viceversa
+  ([backend/app/plataforma_auth.py](backend/app/plataforma_auth.py)).
+- La sesión del panel dura 4 horas (`PLATAFORMA_JWT_EXPIRE_MINUTES`) y se
+  guarda en `sessionStorage`: se cierra al cerrar el navegador.
+- Cada acción sobre un club queda en `plataforma_acciones` (quién, qué y cuándo).
+
+En el frontend, [App.jsx](frontend/src/App.jsx) mira el hostname: si empieza
+con `panel.` monta `PlataformaApp` en lugar de la app de los clubes.
+
 ### Disponibilidad
 
 [backend/app/slots.py](backend/app/slots.py) calcula los turnos de cada día a
@@ -107,7 +134,8 @@ PENDIENTE ──(admin confirma seña)──> CONFIRMADA
 
 ### Sesión del admin
 
-El login devuelve un JWT. El frontend lo guarda en `localStorage` si se tildó
+El login devuelve un JWT y guarda la fecha en `ultimo_login_en` (se ve en el
+panel interno). El frontend lo guarda en `localStorage` si se tildó
 "Recordarme" o en `sessionStorage` si no
 ([frontend/src/api/client.js](frontend/src/api/client.js)). `apiFetch` lo
 agrega como `Authorization: Bearer <token>` en cada llamada.
@@ -119,17 +147,19 @@ agrega como `Authorization: Bearer <token>` en cada llamada.
 ├── backend/
 │   ├── app/
 │   │   ├── routers/              # endpoints (un archivo por recurso)
+│   │   │   ├── plataforma.py     #   panel interno: clubes y suscripciones
 │   │   │   ├── auth.py           #   login, /me, recuperación de contraseña
 │   │   │   ├── canchas.py        #   canchas (público)
 │   │   │   ├── canchas_admin.py  #   grilla, turnos fijos, bloqueos (admin)
 │   │   │   ├── config.py         #   configuración del club
 │   │   │   ├── disponibilidad.py #   turnos libres (público)
 │   │   │   └── reservas.py       #   crear, listar, confirmar, cancelar
-│   │   ├── commands/             # crear, activar, suspender y reactivar clubes
+│   │   ├── commands/             # gestión de clubes y usuarios del panel por consola
 │   │   ├── main.py               # app FastAPI, registro de routers y scheduler
 │   │   ├── models.py             # modelos SQLAlchemy
 │   │   ├── schemas.py            # validación Pydantic (entrada y salida)
 │   │   ├── tenant.py             # resolución del club por subdominio
+│   │   ├── plataforma_auth.py    # host y sesión del panel interno
 │   │   ├── club_service.py       # alta de clubes y validaciones compartidas
 │   │   ├── deps.py               # dependencias de FastAPI
 │   │   ├── security.py           # JWT, bcrypt y tokens de recuperación
@@ -152,12 +182,13 @@ agrega como `Authorization: Bearer <token>` en cada llamada.
 │   │   │   └── club.jsx          #   ClubProvider / useClub
 │   │   ├── pages/                # estado y llamadas a la API de cada sección
 │   │   │   ├── admin/            #   Dashboard, Reservas, Canchas, Configuración, Login...
+│   │   │   ├── plataforma/       #   panel interno (app, layout, clubes, ficha, alta)
 │   │   │   ├── reservar/
 │   │   │   ├── privacidad/
 │   │   │   └── notfound/
 │   │   ├── components/           # piezas visuales agrupadas por pantalla
 │   │   │   ├── AdminLayout/  DashboardPage/  ReservasPage/  CanchasPage/
-│   │   │   ├── ConfiguracionPage/  ReservarPage/  LoginPage/  ...
+│   │   │   ├── ConfiguracionPage/  ReservarPage/  LoginPage/  PlataformaPage/  ...
 │   │   │   └── ui/               #   genéricos: botón, selector de fecha, login, 404
 │   │   └── utils/
 │   │       ├── tiempo.js         #   fechas relativas, hoy, reloj (useAhora)
@@ -196,7 +227,7 @@ docker compose up --build
 - PostgreSQL: `localhost:5433`
 
 El backend aplica las migraciones al iniciar. Los clubes no se crean solos: hay
-que usar los [comandos de gestión](#gestión-manual-de-clubes). Los datos
+que crearlos desde el [panel interno](#panel-interno-de-la-plataforma). Los datos
 quedan en el volumen `pgdata`.
 
 ```powershell
@@ -255,7 +286,18 @@ npm run dev
 
 El proxy de Vite redirige `/api` al backend local.
 
-### 5. Abrir un club en el navegador
+### 5. Usuario del panel interno
+
+El primer usuario del panel se crea por consola. La contraseña se pide sin
+mostrarla y debe tener al menos 12 caracteres:
+
+```powershell
+python -m app.commands.create_platform_user --email vos@tudominio.com --name "Tu nombre"
+```
+
+Después se entra en <http://panel.localhost:5173>.
+
+### 6. Abrir un club en el navegador
 
 En local el dominio base es `localhost` (`TENANT_BASE_DOMAIN=localhost`). Los
 navegadores resuelven cualquier `*.localhost` a `127.0.0.1`, así que no hace
@@ -273,11 +315,33 @@ club no está disponible actualmente". Para probar la API sin navegador:
 curl.exe -i -H "Host: el-tunel.localhost" http://localhost:8000/api/canchas
 ```
 
-## Gestión manual de clubes
+## Panel interno de la plataforma
 
-Hoy las altas y los cambios de suscripción se hacen con comandos (está previsto
-reemplazarlos por un panel interno). Se ejecutan desde `backend` con el entorno
-virtual activado. Cada comando es una transacción: si falla, no deja nada a
+Es la forma normal de gestionar clubes. Se entra en `panel.<dominio>` (en local,
+<http://panel.localhost:5173>) con un usuario creado con
+`create_platform_user`.
+
+| Pantalla | Qué hace |
+|---|---|
+| Clubes | Resumen (total, en prueba, activos, vencidos o suspendidos, sin uso hace 7+ días) y tabla con filtros y búsqueda. |
+| Nuevo club | Crea el club, su suscripción, la configuración inicial, las canchas y el admin. Genera una contraseña temporal que se muestra una sola vez, con un botón para copiar el mensaje para el dueño. |
+| Ficha del club | Suscripción con sus acciones, uso de los últimos 30 días, datos del admin, configuración cargada por el club, notas internas e historial. |
+
+Reglas de las acciones:
+
+- **Activar Básico:** pasa a plan Básico activo, sin vencimiento.
+- **Extender prueba:** suma de 1 a 90 días a un club Free. Si la prueba ya
+  venció, cuenta desde hoy. No reactiva un club suspendido.
+- **Suspender:** la página de reservas y el panel del club muestran "no
+  disponible" hasta reactivarlo.
+- **Reactivar:** un Básico vuelve a activo; un Free vuelve a prueba solo si no
+  venció (si venció, primero hay que extender la prueba o activar Básico).
+
+## Comandos de gestión de clubes
+
+Los mismos cambios se pueden hacer por consola, por ejemplo en un servidor sin
+acceso al panel. Lo que se hace por consola no queda en el historial del panel.
+Se ejecutan desde `backend` con el entorno virtual activado. Cada comando es una transacción: si falla, no deja nada a
 medias.
 
 ### Crear un club
@@ -341,6 +405,16 @@ En Docker, los mismos comandos se ejecutan con
 Las rutas `/admin/*` se renderizan dentro de `AdminLayout` (sidebar más
 contenido) y redirigen al login si no hay sesión.
 
+En el subdominio `panel` las rutas son otras
+([PlataformaApp.jsx](frontend/src/pages/plataforma/PlataformaApp.jsx)):
+
+| Ruta | Página |
+|---|---|
+| `/login` | `pages/plataforma/PlataformaLoginPage.jsx` |
+| `/` | `pages/plataforma/ClubesPage.jsx` |
+| `/clubes/nuevo` | `pages/plataforma/NuevoClubPage.jsx` |
+| `/clubes/:id` | `pages/plataforma/ClubDetallePage.jsx` |
+
 ## API
 
 Todo cuelga de `/api`. La documentación interactiva está en `/docs` con el
@@ -366,6 +440,22 @@ backend levantado.
 
 El cambio de contraseña desde el panel usa el mismo enlace por email que la
 recuperación: no hay un endpoint para cambiarla con la sesión iniciada.
+
+Endpoints del panel interno (solo en el subdominio `panel`, con token de
+plataforma):
+
+| Método | Ruta | Para qué |
+|---|---|---|
+| POST | `/api/plataforma/auth/login` | obtener el JWT (`email`, `password`) |
+| GET | `/api/plataforma/auth/me` | usuario logueado |
+| GET | `/api/plataforma/clubes` | listado con estado y uso |
+| POST | `/api/plataforma/clubes` | crear club (devuelve la contraseña temporal) |
+| GET | `/api/plataforma/clubes/{id}` | ficha completa con historial |
+| POST | `/api/plataforma/clubes/{id}/activar-basico` | activar plan Básico |
+| POST | `/api/plataforma/clubes/{id}/extender-prueba` | sumar días (`dias`) |
+| POST | `/api/plataforma/clubes/{id}/suspender` | suspender |
+| POST | `/api/plataforma/clubes/{id}/reactivar` | reactivar |
+| PATCH | `/api/plataforma/clubes/{id}/notas` | guardar notas internas |
 
 ## Diseño y estilos
 
@@ -468,11 +558,10 @@ Más información en [SECURITY.md](SECURITY.md).
 ## Estado del proyecto
 
 Implementado: el alcance de la v1 de [PLAN.md](PLAN.md), multi-club con
-suscripciones y el rediseño completo del panel y de la página de reservas.
+suscripciones, el panel interno de la plataforma y el rediseño completo del panel y de la página de reservas.
 
 Próximos pasos previstos:
 
-- Panel interno de la plataforma para gestionar clubes sin comandos.
 - Personalización por club (logo y color de acento en la página de reservas).
 - Rebranding de la landing con el diseño nuevo y un club demo.
 - Seña online con Mercado Pago, opcional por club.

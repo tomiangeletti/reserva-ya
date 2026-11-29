@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     def club_url(self, subdominio: str) -> str:
         return self.club_url_template.format(subdominio=subdominio).rstrip("/")
 
+    # Panel interno de la plataforma: subdominio reservado y duración de la sesión.
+    plataforma_subdominio: str = "panel"
+    plataforma_jwt_expire_minutes: int = 240
+
     environment: str = "development"
 
 

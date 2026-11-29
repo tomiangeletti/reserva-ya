@@ -85,6 +85,7 @@ def main() -> int:
                     deposit=args.deposit,
                     opening_time=args.opening_time,
                     closing_time=args.closing_time,
+                    duracion_turno=args.duracion_turno,
                 )
                 created_club = (club.nombre, club.subdominio, str(club.id))
     except (ClubProvisioningError, IntegrityError) as exc:
