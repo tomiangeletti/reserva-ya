@@ -34,7 +34,8 @@ canchas y turnos desde el panel.
 
 **Página pública de reservas** (`/reservar`, mobile-first)
 
-- Elegir fecha, cancha y horario disponible.
+- Elegir fecha, deporte (si el club tiene más de uno), cancha y horario
+  disponible. Precio, seña y duración son los de la cancha elegida.
 - Reserva con nombre y WhatsApp, sin cuenta.
 - La reserva queda `PENDIENTE` durante 30 minutos hasta que el club confirma la
   seña; si no se confirma, vence sola y el horario se libera.
@@ -46,9 +47,12 @@ canchas y turnos desde el panel.
   resto del día y consola de actividad. Se refresca cada 30 segundos.
 - Reservas: listado con filtros y búsqueda, confirmar o cancelar, y link de
   WhatsApp para escribirle al cliente.
-- Canchas: grilla por día con calendario propio y bloqueos puntuales.
-- Configuración: datos del club (dirección, alias, precios, seña, horarios,
-  duración de turno) y turnos fijos recurrentes.
+- Canchas: grilla por día con calendario propio y bloqueos puntuales. Si hay
+  canchas con horarios distintos (por ejemplo pádel de 90 minutos y fútbol de
+  60), se muestra una tabla por grupo.
+- Configuración: canchas (nombre, deporte, precio, seña, horario y duración
+  del turno de cada una; alta y desactivación), datos del club (dirección,
+  alias, WhatsApp, adicional pelotas) y turnos fijos recurrentes.
 - Login con opción "Recordarme" (si se destilda, la sesión se cierra al cerrar
   el navegador), recuperación y cambio de contraseña por email.
 - Página de ayuda.
@@ -117,11 +121,21 @@ con `panel.` monta `PlataformaApp` en lugar de la app de los clubes.
 ### Disponibilidad
 
 [backend/app/slots.py](backend/app/slots.py) calcula los turnos de cada día a
-partir de la hora de apertura, la de cierre y la duración del turno del club.
+partir de la hora de apertura, la de cierre y la duración del turno **de cada
+cancha** (`horas_de_cancha`). Precio y seña también son de la cancha: al
+crear una reserva se copian a la reserva, así que cambiarlos no afecta a las
+que ya existen. Las columnas de precio y horario de `configuracion_club`
+quedaron sin uso desde la migración `e5a7c9b1d3f2` (se copiaron a cada
+cancha); se pueden borrar más adelante.
+
+Cambiar el horario o la duración de una cancha se rechaza (409) si deja
+afuera reservas activas o turnos fijos que ya no encajan en la grilla nueva.
+Desactivar una cancha se rechaza si tiene reservas activas desde hoy o si es
+la última activa del club.
 Un turno está libre si no tiene una reserva activa (`PENDIENTE` o
 `CONFIRMADA`), ni un turno fijo para ese día de la semana, ni un bloqueo
-puntual. Las canchas se ordenan por nombre de forma "natural"
-(Cancha 2 antes que Cancha 10).
+puntual. Las canchas se ordenan por deporte y después por nombre de forma
+"natural" (Cancha 2 antes que Cancha 10).
 
 ### Estados de una reserva
 
@@ -363,12 +377,16 @@ crea una prueba de 14 días; `BASICO` lo activa directamente.
 --courts N       cantidad de canchas, por defecto 3
 --address TEXT   dirección inicial
 --alias TEXT     alias de transferencia inicial
---price NUMBER   precio de cancha, por defecto 30000.00
+--price NUMBER   precio de cada cancha, por defecto 30000.00
 --deposit NUMBER monto de seña, por defecto 5000.00
 --open HH:MM     hora de apertura, por defecto 09:00
 --close HH:MM    hora de cierre, por defecto 23:00
 --duration N     duración de cada turno en minutos, por defecto 90
 ```
+
+Precio, seña, horario y duración se cargan en todas las canchas como
+"Pádel"; después el club puede cambiar cada una y agregar otras desde
+Configuración.
 
 El subdominio solo admite minúsculas, números y guiones. El club queda en
 `{subdominio}.reservas-ya.com.ar`.
@@ -435,6 +453,9 @@ backend levantado.
 | PATCH | `/api/reservas/{id}/confirmar` | admin | confirmar la seña |
 | PATCH | `/api/reservas/{id}/cancelar` | admin | cancelar |
 | GET | `/api/canchas/grilla?fecha=` | admin | grilla de todas las canchas |
+| GET | `/api/canchas/todas` | admin | canchas, también las desactivadas |
+| POST | `/api/canchas` | admin | crear una cancha con su configuración |
+| PATCH | `/api/canchas/{id}` | admin | editar o desactivar (`activo`) una cancha |
 | GET/POST/PATCH/DELETE | `/api/turnos-fijos` | admin | turnos fijos recurrentes |
 | GET/POST/DELETE | `/api/bloqueos-puntuales` | admin | bloqueos de un turno puntual |
 

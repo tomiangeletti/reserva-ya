@@ -44,7 +44,7 @@ function DashboardPage() {
   const club = useClub()
   const ahora = useAhora(1000)
   // null = todavía no cargó. Cada dato se carga por separado: si uno falla, el resto se muestra igual.
-  const [datos, setDatos] = useState({ reservas: null, grilla: null, config: null, totalPendientes: null })
+  const [datos, setDatos] = useState({ reservas: null, grilla: null, totalPendientes: null })
   const [actualizado, setActualizado] = useState(null)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -53,7 +53,6 @@ function DashboardPage() {
     const consultas = {
       reservas: ['las reservas', apiFetch('/reservas?filtro=proximas')],
       grilla: ['la grilla de hoy', apiFetch(`/canchas/grilla?fecha=${hoyISO()}`)],
-      config: ['la configuración', apiFetch('/config')],
       // Mismo número que el sidebar: todas las pendientes, de cualquier fecha.
       totalPendientes: ['las pendientes', apiFetch('/reservas/pendientes/count').then((d) => d.count)],
     }
@@ -97,7 +96,6 @@ function DashboardPage() {
 
   const grilla = datos.grilla ?? []
   const reservas = datos.reservas ?? []
-  const duracion = datos.config?.duracion_turno ?? 90
   const pendientes = reservas
     .filter((r) => r.estado === 'PENDIENTE')
     .sort((a, b) => new Date(a.expira_en ?? 0) - new Date(b.expira_en ?? 0))
@@ -121,13 +119,12 @@ function DashboardPage() {
         grilla={datos.grilla}
         pendientes={datos.reservas === null ? null : pendientes}
         totalPendientes={datos.totalPendientes}
-        precio={datos.config?.precio_cancha_default}
         ahora={ahora}
       />
 
       <div className="dash-columnas">
         <div className="dash-principal">
-          {grilla.length > 0 && <CanchasAhora grilla={grilla} duracion={duracion} ahora={ahora} />}
+          {grilla.length > 0 && <CanchasAhora grilla={grilla} ahora={ahora} />}
           <PorConfirmar
             pendientes={pendientes}
             anteriores={Math.max(0, (datos.totalPendientes ?? 0) - pendientes.length)}
@@ -137,7 +134,7 @@ function DashboardPage() {
             onConfirmar={(id) => accion(id, 'confirmar')}
             onCancelar={(id) => accion(id, 'cancelar')}
           />
-          {datos.grilla !== null && <RestoDelDia grilla={grilla} duracion={duracion} ahora={ahora} />}
+          {datos.grilla !== null && <RestoDelDia grilla={grilla} ahora={ahora} />}
         </div>
         <ConsolaActividad eventos={armarEventos(reservas)} club={nombreClub} actualizado={actualizado} ahora={ahora} />
       </div>

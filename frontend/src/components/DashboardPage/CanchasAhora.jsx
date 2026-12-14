@@ -12,7 +12,7 @@ function nombreDe(slot) {
 }
 
 /** Estado actual de cada cancha: en juego (con progreso) o libre (con el próximo turno). */
-function CanchasAhora({ grilla, duracion, ahora }) {
+function CanchasAhora({ grilla, ahora }) {
   const minuto = minutosDelDia(ahora)
 
   return (
@@ -22,6 +22,7 @@ function CanchasAhora({ grilla, duracion, ahora }) {
       </header>
       <ul className="dash-canchas">
         {grilla.map((cancha) => {
+          const duracion = cancha.duracion_turno
           const actual = cancha.slots.find((slot) => {
             const inicio = aMinutos(slot.hora_inicio)
             return minuto >= inicio && minuto < inicio + duracion

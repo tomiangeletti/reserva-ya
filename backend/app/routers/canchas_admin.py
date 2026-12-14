@@ -2,7 +2,7 @@ from datetime import date, time, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,21 +16,28 @@ from ..models import (
 from ..schemas import (
     BloqueoPuntualCreate,
     BloqueoPuntualOut,
+    CanchaCreate,
     CanchaGrillaOut,
+    CanchaOut,
+    CanchaUpdate,
     SlotGrilla,
     TurnoFijoCreate,
     TurnoFijoOut,
 )
 from ..slots import (
     ESTADOS_ACTIVOS,
+    ConfiguracionHorariaInvalida,
     SinConfiguracionError,
     _cierre_como_fin,
     _turno_slots,
-    generar_horas,
-    get_configuracion,
+    conflictos_con_nueva_grilla,
     grilla_de_dia,
+    horas_de_cancha,
+    hoy_local,
+    orden_canchas,
     slots_del_dia,
     hora_fin_valida,
+    validar_configuracion_horaria,
 )
 from ..tenant import AdminTenant, get_current_admin_tenant
 
@@ -54,13 +61,9 @@ def _validar_cancha_y_hora(
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, detail="Cancha no encontrada o inactiva"
         )
-    try:
-        config = get_configuracion(db, club_id)
-    except SinConfiguracionError as exc:
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
-    if hora not in generar_horas(config.hora_apertura, config.hora_cierre, config.duracion_turno):
+    if hora not in horas_de_cancha(cancha):
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, detail="Horario fuera de la grilla del club"
+            status.HTTP_400_BAD_REQUEST, detail="Horario fuera de la grilla de la cancha"
         )
     return cancha
 
@@ -73,6 +76,155 @@ def _slot_out(hora: time, info: dict) -> SlotGrilla:
         motivo=info["motivo"],
         nombre=info["nombre"],
     )
+
+
+# ---------- Gestión de canchas ----------
+
+CAMPOS_GRILLA = ("hora_apertura", "hora_cierre", "duracion_turno")
+
+
+def _limpiar_texto(valor: str) -> str:
+    """Saca espacios de más: "  Fútbol   5 " → "Fútbol 5"."""
+    return " ".join(valor.split())
+
+
+def _validar_horario(apertura, cierre, duracion) -> list[time]:
+    try:
+        return validar_configuracion_horaria(apertura, cierre, duracion)
+    except ConfiguracionHorariaInvalida as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+def _nombre_repetido() -> HTTPException:
+    return HTTPException(
+        status.HTTP_409_CONFLICT, detail="Ya hay una cancha con ese nombre en el club."
+    )
+
+
+@router.get("/canchas/todas", response_model=list[CanchaOut])
+def listar_todas_las_canchas(
+    tenant: AdminTenant = Depends(get_current_admin_tenant),
+    db: Session = Depends(get_db),
+):
+    """Todas las canchas del club, también las desactivadas."""
+    return db.scalars(
+        select(Cancha)
+        .where(Cancha.club_id == tenant.club.id)
+        .order_by(Cancha.activo.desc(), *orden_canchas())
+    ).all()
+
+
+@router.post("/canchas", response_model=CanchaOut, status_code=status.HTTP_201_CREATED)
+def crear_cancha(
+    payload: CanchaCreate,
+    tenant: AdminTenant = Depends(get_current_admin_tenant),
+    db: Session = Depends(get_db),
+):
+    _validar_horario(payload.hora_apertura, payload.hora_cierre, payload.duracion_turno)
+    datos = payload.model_dump()
+    datos["nombre"] = _limpiar_texto(datos["nombre"])
+    datos["deporte"] = _limpiar_texto(datos["deporte"])
+    cancha = Cancha(club_id=tenant.club.id, activo=True, **datos)
+    db.add(cancha)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _nombre_repetido()
+    db.refresh(cancha)
+    return cancha
+
+
+@router.patch("/canchas/{cancha_id}", response_model=CanchaOut)
+def actualizar_cancha(
+    cancha_id: UUID,
+    payload: CanchaUpdate,
+    tenant: AdminTenant = Depends(get_current_admin_tenant),
+    db: Session = Depends(get_db),
+):
+    cancha = db.scalar(
+        select(Cancha).where(Cancha.id == cancha_id, Cancha.club_id == tenant.club.id)
+    )
+    if cancha is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Cancha no encontrada")
+
+    # Un null explícito no borra un campo obligatorio: se ignora.
+    cambios = {
+        campo: valor
+        for campo, valor in payload.model_dump(exclude_unset=True).items()
+        if valor is not None
+    }
+    for campo in ("nombre", "deporte"):
+        if campo in cambios:
+            cambios[campo] = _limpiar_texto(cambios[campo])
+
+    nuevo = {campo: cambios.get(campo, getattr(cancha, campo)) for campo in CAMPOS_GRILLA}
+    if any(nuevo[c] != getattr(cancha, c) for c in CAMPOS_GRILLA):
+        horas = _validar_horario(
+            nuevo["hora_apertura"], nuevo["hora_cierre"], nuevo["duracion_turno"]
+        )
+        conflictos = conflictos_con_nueva_grilla(
+            db,
+            tenant.club.id,
+            cancha.id,
+            horas,
+            nuevo["hora_cierre"],
+            nuevo["duracion_turno"],
+        )
+        if conflictos:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail=(
+                    "No se puede cambiar el horario o la duración del turno de "
+                    f"{cancha.nombre}: {', '.join(conflictos)} no coinciden con la "
+                    "nueva grilla. Cancelalos o liberalos primero, o elegí un "
+                    "horario compatible."
+                ),
+            )
+
+    if cambios.get("activo") is False and cancha.activo:
+        reservas_futuras = db.scalar(
+            select(func.count())
+            .select_from(Reserva)
+            .where(
+                Reserva.club_id == tenant.club.id,
+                Reserva.cancha_id == cancha.id,
+                Reserva.fecha >= hoy_local(),
+                Reserva.estado.in_(ESTADOS_ACTIVOS),
+            )
+        )
+        if reservas_futuras:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail=(
+                    f"{cancha.nombre} tiene {reservas_futuras} reserva(s) activa(s) "
+                    "desde hoy. Cancelalas antes de desactivarla."
+                ),
+            )
+        quedan = db.scalar(
+            select(func.count())
+            .select_from(Cancha)
+            .where(
+                Cancha.club_id == tenant.club.id,
+                Cancha.activo.is_(True),
+                Cancha.id != cancha.id,
+            )
+        )
+        if not quedan:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                detail="El club tiene que tener al menos una cancha activa.",
+            )
+
+    for campo, valor in cambios.items():
+        setattr(cancha, campo, valor)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _nombre_repetido()
+    db.refresh(cancha)
+    return cancha
 
 
 @router.get("/canchas/grilla", response_model=list[CanchaGrillaOut])
@@ -89,6 +241,9 @@ def grilla_todas_las_canchas(
         CanchaGrillaOut(
             cancha_id=c["cancha_id"],
             cancha_nombre=c["cancha_nombre"],
+            deporte=c["deporte"],
+            duracion_turno=c["duracion_turno"],
+            precio=c["precio"],
             slots=[_slot_out(hora, info) for hora, info in sorted(c["slots"].items())],
         )
         for c in datos
@@ -145,27 +300,23 @@ def crear_turno_fijo(
     tenant: AdminTenant = Depends(get_current_admin_tenant),
     db: Session = Depends(get_db),
 ):
-    _validar_cancha_y_hora(
+    cancha = _validar_cancha_y_hora(
         db,
         payload.cancha_id,
         payload.hora_inicio,
         tenant.club.id,
     )
-    try:
-        config = get_configuracion(db, tenant.club.id)
-    except SinConfiguracionError as exc:
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
-    horas = generar_horas(config.hora_apertura, config.hora_cierre, config.duracion_turno)
+    horas = horas_de_cancha(cancha)
 
     if payload.hora_fin is not None:
         if not hora_fin_valida(
-            payload.hora_fin, horas, config.hora_cierre, config.duracion_turno
+            payload.hora_fin, horas, cancha.hora_cierre, cancha.duracion_turno
         ):
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
-                detail="El horario de fin debe ser un final válido de la grilla del club",
+                detail="El horario de fin debe ser un final válido de la grilla de la cancha",
             )
-        if payload.hora_fin != _cierre_como_fin(config.hora_cierre) and payload.hora_fin <= payload.hora_inicio:
+        if payload.hora_fin != _cierre_como_fin(cancha.hora_cierre) and payload.hora_fin <= payload.hora_inicio:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
                 detail="El horario de fin debe ser posterior al inicio",

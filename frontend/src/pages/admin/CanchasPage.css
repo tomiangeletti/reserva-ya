@@ -230,3 +230,24 @@
 .cmodal-espacio {
   flex: 1;
 }
+
+/* Una tabla por grupo de canchas con la misma grilla (deporte y duración). */
+.canchas-grupo + .canchas-grupo {
+  margin-top: 24px;
+}
+
+.canchas-grupo-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 10px;
+  color: var(--text-h);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.canchas-grupo-detalle {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}

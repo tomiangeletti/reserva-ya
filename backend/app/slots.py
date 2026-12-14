@@ -123,6 +123,78 @@ def hora_fin_valida(
     return hora_fin in finales
 
 
+def horas_de_cancha(cancha: Cancha) -> list[time]:
+    """Grilla de horas de inicio de turno de una cancha."""
+    return generar_horas(cancha.hora_apertura, cancha.hora_cierre, cancha.duracion_turno)
+
+
+def orden_canchas():
+    """Orden de las canchas en listados: por deporte y nombre ("2" antes que "10")."""
+    return (Cancha.deporte, func.length(Cancha.nombre), Cancha.nombre)
+
+
+def conflictos_con_nueva_grilla(
+    db: Session,
+    club_id: UUID,
+    cancha_id: UUID,
+    horas: list[time],
+    hora_cierre: time,
+    duracion_turno: int,
+) -> list[str]:
+    """Describe lo que quedaría fuera de la grilla nueva de una cancha.
+
+    Todas las ocupaciones (reservas, bloqueos, turnos fijos) se guardan por hora
+    de inicio. Si la grilla cambia y alguna deja de coincidir, desaparece de la
+    vista y puede solaparse con un turno nuevo, así que no se permite el cambio.
+    """
+    horas_set = set(horas)
+    hoy = hoy_local()
+    conflictos: list[str] = []
+
+    reservas = db.scalars(
+        select(Reserva).where(
+            Reserva.club_id == club_id,
+            Reserva.cancha_id == cancha_id,
+            Reserva.fecha >= hoy,
+            Reserva.estado.in_(ESTADOS_ACTIVOS),
+        )
+    ).all()
+    n = sum(1 for r in reservas if r.hora_inicio not in horas_set)
+    if n:
+        conflictos.append(f"{n} reserva(s) activa(s)")
+
+    bloqueos = db.scalars(
+        select(BloqueoPuntual).where(
+            BloqueoPuntual.club_id == club_id,
+            BloqueoPuntual.cancha_id == cancha_id,
+            BloqueoPuntual.fecha >= hoy,
+        )
+    ).all()
+    n = sum(1 for b in bloqueos if b.hora_inicio not in horas_set)
+    if n:
+        conflictos.append(f"{n} bloqueo(s) puntual(es)")
+
+    turnos = db.scalars(
+        select(TurnoFijo).where(
+            TurnoFijo.club_id == club_id,
+            TurnoFijo.cancha_id == cancha_id,
+        )
+    ).all()
+    n = sum(
+        1
+        for t in turnos
+        if t.hora_inicio not in horas_set
+        or (
+            t.hora_fin is not None
+            and not hora_fin_valida(t.hora_fin, horas, hora_cierre, duracion_turno)
+        )
+    )
+    if n:
+        conflictos.append(f"{n} turno(s) fijo(s)")
+
+    return conflictos
+
+
 def dia_semana_domingo_inicio(fecha: date) -> int:
     """Convierte fecha a día de semana con 0=domingo."""
     return (fecha.weekday() + 1) % 7
@@ -142,6 +214,7 @@ def slots_del_dia(
     cancha_id: UUID,
     fecha: date,
     club_id: UUID,
+    cancha: Cancha | None = None,
 ) -> dict[time, dict]:
     """Estado de cada slot del día para una cancha.
 
@@ -149,8 +222,13 @@ def slots_del_dia(
     'libre' | 'reserva_pendiente' | 'reserva_confirmada' | 'turno_fijo' | 'bloqueo'.
     La reserva tiene prioridad sobre el resto al pintar un slot.
     """
-    config = get_configuracion(db, club_id)
-    horas = generar_horas(config.hora_apertura, config.hora_cierre, config.duracion_turno)
+    if cancha is None:
+        cancha = db.scalar(
+            select(Cancha).where(Cancha.id == cancha_id, Cancha.club_id == club_id)
+        )
+    if cancha is None:
+        return {}
+    horas = horas_de_cancha(cancha)
 
     reserva_query = select(Reserva).where(
         Reserva.club_id == club_id,
@@ -233,17 +311,21 @@ def grilla_de_dia(
             Cancha.club_id == club_id,
             Cancha.activo.is_(True),
         )
-        .order_by(func.length(Cancha.nombre), Cancha.nombre)
+        .order_by(*orden_canchas())
     ).all()
     return [
         {
             "cancha_id": cancha.id,
             "cancha_nombre": cancha.nombre,
+            "deporte": cancha.deporte,
+            "duracion_turno": cancha.duracion_turno,
+            "precio": cancha.precio,
             "slots": slots_del_dia(
                 db,
                 cancha.id,
                 fecha,
                 club_id=club_id,
+                cancha=cancha,
             ),
         }
         for cancha in canchas

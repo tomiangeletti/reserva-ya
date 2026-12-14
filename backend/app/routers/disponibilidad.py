@@ -39,6 +39,7 @@ def disponibilidad(
             cancha_id,
             fecha,
             club_id=tenant.club.id,
+            cancha=cancha,
         )
     except SinConfiguracionError as exc:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))

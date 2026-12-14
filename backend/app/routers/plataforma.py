@@ -40,6 +40,7 @@ from ..schemas import (
     PlataformaNotas,
     Token,
 )
+from ..slots import orden_canchas
 from ..security import SCOPE_PLATAFORMA, create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/plataforma", tags=["plataforma"])
@@ -219,12 +220,10 @@ def _detalle(db: Session, club_id: UUID) -> PlataformaClubDetalle:
             direccion=cfg.direccion,
             alias_transferencia=cfg.alias_transferencia,
             telefono_whatsapp=cfg.telefono_whatsapp,
-            precio_cancha=cfg.precio_cancha_default,
-            monto_senia=cfg.monto_senia_default,
-            hora_apertura=cfg.hora_apertura,
-            hora_cierre=cfg.hora_cierre,
-            duracion_turno=cfg.duracion_turno,
         ) if cfg else None,
+        canchas_detalle=db.scalars(
+            select(Cancha).where(Cancha.club_id == club.id).order_by(*orden_canchas())
+        ).all(),
         acciones=[
             PlataformaAccionOut(
                 id=a.id,

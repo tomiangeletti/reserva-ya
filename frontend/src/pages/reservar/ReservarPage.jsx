@@ -8,6 +8,7 @@ import BookingProgress from '../../components/ReservarPage/BookingProgress'
 import BookingSuccess from '../../components/ReservarPage/BookingSuccess'
 import BookingSummary from '../../components/ReservarPage/BookingSummary'
 import CourtPicker from '../../components/ReservarPage/CourtPicker'
+import SportPicker from '../../components/ReservarPage/SportPicker'
 import DatePicker from '../../components/ReservarPage/DatePicker'
 import DepositInfo from '../../components/ReservarPage/DepositInfo'
 import TimeSlots from '../../components/ReservarPage/TimeSlots'
@@ -45,6 +46,7 @@ function ReservarPage() {
   const [config, setConfig] = useState(null)
   const [canchas, setCanchas] = useState([])
   const [fecha, setFecha] = useState('')
+  const [deporte, setDeporte] = useState(null)
   const [cancha, setCancha] = useState(null)
   const [disponibilidad, setDisponibilidad] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -62,6 +64,7 @@ function ReservarPage() {
         setConfig(cfg)
         setCanchas(cs)
         setFecha((current) => current || dias[0].fecha)
+        setDeporte((current) => current ?? cs[0]?.deporte ?? null)
         setCancha((current) => current ?? cs[0]?.id ?? null)
       })
       .catch((e) => setError(e.message))
@@ -98,6 +101,28 @@ function ReservarPage() {
     setLoading(true)
   }
 
+  // Deportes en el orden en que vienen las canchas; el paso solo aparece si hay más de uno.
+  const deportes = useMemo(() => [...new Set(canchas.map((c) => c.deporte))], [canchas])
+  const canchasDelDeporte = useMemo(() => canchas.filter((c) => c.deporte === deporte), [canchas, deporte])
+  const canchaElegida = canchas.find((item) => item.id === cancha) ?? null
+
+  // Precio, seña y duración son de la cancha elegida; el resto, del club.
+  const configCancha = useMemo(() => {
+    if (!config || !canchaElegida) return config
+    return {
+      ...config,
+      precio_cancha_default: canchaElegida.precio,
+      monto_senia_default: canchaElegida.monto_senia,
+      duracion_turno: canchaElegida.duracion_turno,
+    }
+  }, [config, canchaElegida])
+
+  function seleccionarDeporte(nuevoDeporte) {
+    if (nuevoDeporte === deporte) return
+    setDeporte(nuevoDeporte)
+    seleccionarCancha(canchas.find((c) => c.deporte === nuevoDeporte)?.id ?? null)
+  }
+
   function seleccionarCancha(nuevaCancha) {
     setCancha(nuevaCancha)
     setTurno(null)
@@ -106,8 +131,7 @@ function ReservarPage() {
   }
 
   function elegirTurno(hora) {
-    const nombre = canchas.find((item) => item.id === cancha)?.nombre
-    setTurno({ cancha_id: cancha, cancha_nombre: nombre, fecha, hora })
+    setTurno({ cancha_id: cancha, cancha_nombre: canchaElegida?.nombre, fecha, hora })
     setError('')
   }
 
@@ -151,7 +175,7 @@ function ReservarPage() {
 
   function linkWhatsApp() {
     const numero = (config?.telefono_whatsapp ?? '').replace(/\D/g, '')
-    const texto = `Hola! ${form.nombre.trim()} acaba de reservar la ${turno.cancha_nombre} el ${formatoDiaLargo(turno.fecha)} a las ${turno.hora} hs. Adjunto el comprobante de la seña de ${formatoPrecio(config?.monto_senia_default)}.`
+    const texto = `Hola! ${form.nombre.trim()} acaba de reservar la ${turno.cancha_nombre} el ${formatoDiaLargo(turno.fecha)} a las ${turno.hora} hs. Adjunto el comprobante de la seña de ${formatoPrecio(configCancha?.monto_senia_default)}.`
     const base = numero ? `https://wa.me/${numero}` : 'https://wa.me/'
     return `${base}?text=${encodeURIComponent(texto)}`
   }
@@ -173,15 +197,24 @@ function ReservarPage() {
               <p className="reservar-grupo-label"><span>Día</span><span>{MESES[Number(fecha.slice(5, 7)) - 1]}</span></p>
               <DatePicker dias={dias} fecha={fecha} onSelect={seleccionarFecha} />
             </div>
+            {deportes.length > 1 && (
+              <div className="reservar-grupo">
+                <p className="reservar-grupo-label"><span>Deporte</span></p>
+                <SportPicker deportes={deportes} deporte={deporte} onSelect={seleccionarDeporte} />
+              </div>
+            )}
             <div className="reservar-grupo">
-              <p className="reservar-grupo-label"><span>Cancha</span></p>
-              <CourtPicker canchas={canchas} cancha={cancha} onSelect={seleccionarCancha} />
+              <p className="reservar-grupo-label">
+                <span>Cancha</span>
+                {canchaElegida && <span className="reservar-mono">{formatoPrecio(canchaElegida.precio)}</span>}
+              </p>
+              <CourtPicker canchas={canchasDelDeporte} cancha={cancha} onSelect={seleccionarCancha} />
             </div>
             {error && <p className="reservar-error">{error}</p>}
             <div className="reservar-grupo">
               <p className="reservar-grupo-label">
                 <span>Horario</span>
-                {config.duracion_turno && <span className="reservar-mono">{config.duracion_turno} min</span>}
+                {canchaElegida && <span className="reservar-mono">{canchaElegida.duracion_turno} min</span>}
               </p>
               <TimeSlots loading={loading} horarios={horarios} seleccionada={turno?.hora} onSelect={elegirTurno} />
             </div>
@@ -190,7 +223,7 @@ function ReservarPage() {
                 <p className="reservar-barra-turno">
                   {turno ? `${formatoDiaLargo(turno.fecha)}, ${turno.cancha_nombre}, ${turno.hora} hs` : 'Elegí un horario'}
                 </p>
-                <p className="reservar-barra-senia">Seña <span className="reservar-mono">{formatoPrecio(config.monto_senia_default)}</span></p>
+                <p className="reservar-barra-senia">Seña <span className="reservar-mono">{formatoPrecio(configCancha.monto_senia_default)}</span></p>
               </div>
               <Button2 className="btn2-primary" disabled={!turno} onClick={continuar}>Continuar</Button2>
             </div>
@@ -200,14 +233,14 @@ function ReservarPage() {
         {paso === 2 && turno && (
           <section className="reservar-step">
             <h2 className="reservar-step-title">Confirmá tus datos</h2>
-            <BookingSummary turno={turno} config={config} formatoDia={formatoDiaLargo} formatoPrecio={formatoPrecio} />
-            <DepositInfo config={config} formatoPrecio={formatoPrecio} />
+            <BookingSummary turno={turno} config={configCancha} formatoDia={formatoDiaLargo} formatoPrecio={formatoPrecio} />
+            <DepositInfo config={configCancha} formatoPrecio={formatoPrecio} />
             <BookingForm form={form} enviando={enviando} error={error} onChange={setForm} onSubmit={confirmar} onBack={() => setPaso(1)} />
           </section>
         )}
 
         {paso === 3 && reserva && (
-          <BookingSuccess turno={turno} config={config} formatoDia={formatoDiaLargo} formatoPrecio={formatoPrecio} whatsappUrl={linkWhatsApp()} onRestart={volverInicio} />
+          <BookingSuccess turno={turno} config={configCancha} formatoDia={formatoDiaLargo} formatoPrecio={formatoPrecio} whatsappUrl={linkWhatsApp()} onRestart={volverInicio} />
         )}
       </div>
       <footer className="reservar-footer">

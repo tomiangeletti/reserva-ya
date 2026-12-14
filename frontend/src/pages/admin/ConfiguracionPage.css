@@ -389,6 +389,125 @@
   font-size: 14px;
 }
 
+/* --- Canchas --- */
+
+.cfg-panel-canchas {
+  margin-bottom: 20px;
+}
+
+.cfg-canchas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cfg-cancha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 18px;
+}
+
+.cfg-cancha + .cfg-cancha,
+.cfg-cancha-form + .cfg-canchas .cfg-cancha:first-child {
+  border-top: 1px solid var(--border);
+}
+
+.cfg-cancha.editando {
+  display: block;
+  padding: 0;
+}
+
+.cfg-cancha-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cfg-cancha-nombre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cfg-cancha-deporte,
+.cfg-cancha-estado {
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.cfg-cancha-estado {
+  color: var(--text-muted);
+}
+
+.cfg-cancha.inactiva .cfg-cancha-nombre,
+.cfg-cancha.inactiva .cfg-cancha-detalle {
+  color: var(--text-muted);
+}
+
+.cfg-cancha-detalle {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cfg-cancha-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 16px 18px;
+  background: var(--bg);
+}
+
+.cfg-cancha-form > .cfg-campo-vertical:nth-child(-n + 2) {
+  grid-column: span 2;
+}
+
+.cfg-cancha-vista,
+.cfg-cancha-error,
+.cfg-cancha-acciones {
+  grid-column: 1 / -1;
+}
+
+.cfg-cancha-error {
+  margin: 0;
+}
+
+.cfg-cancha-tenue {
+  color: var(--text-muted);
+}
+
+.cfg-cancha-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cfg-cancha-alternar {
+  margin-right: auto;
+}
+
+.cfg-panel-cabecera + .cfg-canchas .cfg-cancha:first-child,
+.cfg-cancha.editando + .cfg-cancha,
+.cfg-cancha + .cfg-cancha.editando {
+  border-top: 1px solid var(--border);
+}
+
+.cfg-panel-cabecera + .cfg-canchas .cfg-cancha:first-child {
+  border-top: none;
+}
+
 /* --- Carga --- */
 
 .cfg-esqueleto {

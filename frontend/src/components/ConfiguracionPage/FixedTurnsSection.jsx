@@ -28,7 +28,7 @@ function FixedTurnForm({ form, canchas, horas, finales, cierreEsMedianoche, onCh
       <label className="cfg-campo-vertical">
         <span className="cfg-label">Cancha</span>
         <select className="cfg-input" value={form.cancha_id} onChange={(e) => onChange({ cancha_id: e.target.value })} required>
-          {canchas.map((cancha) => <option key={cancha.id} value={cancha.id}>{cancha.nombre}</option>)}
+          {canchas.filter((cancha) => cancha.activo).map((cancha) => <option key={cancha.id} value={cancha.id}>{cancha.nombre} · {cancha.deporte}</option>)}
         </select>
       </label>
       <label className="cfg-campo-vertical">

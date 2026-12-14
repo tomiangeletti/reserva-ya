@@ -2,39 +2,20 @@ import { useEffect, useState } from 'react'
 
 import { apiFetch } from '../../api/client'
 import ClubSettingsForm from '../../components/ConfiguracionPage/ClubSettingsForm'
+import CourtsSection from '../../components/ConfiguracionPage/CourtsSection'
 import FixedTurnsSection from '../../components/ConfiguracionPage/FixedTurnsSection'
 import Button2 from '../../components/ui/button-2'
 import { sumarMinutos } from '../../components/CanchasPage/utils'
+import { cierraAMedianoche, horasDeGrilla } from '../../utils/grilla'
 import './ConfiguracionPage.css'
-
-function toTimeInput(value) {
-  return value?.slice(0, 5) ?? ''
-}
-
-function horasDeGrilla(apertura, cierre, duracion) {
-  const a = new Date(2000, 0, 1, Number(apertura?.slice(0, 2) ?? 0), Number(apertura?.slice(3, 5) ?? 0))
-  let c = new Date(2000, 0, 1, Number(cierre?.slice(0, 2) ?? 0), Number(cierre?.slice(3, 5) ?? 0))
-  if (cierre === '23:59') {
-    c = new Date(2000, 0, 2, 0, 0)
-  } else if (c <= a) {
-    c = new Date(2000, 0, 2, c.getHours(), c.getMinutes())
-  }
-  const horas = []
-  const actual = new Date(a)
-  while (actual.getTime() + duracion * 60000 <= c.getTime()) {
-    horas.push(`${String(actual.getHours()).padStart(2, '0')}:${String(actual.getMinutes()).padStart(2, '0')}`)
-    actual.setTime(actual.getTime() + duracion * 60000)
-  }
-  return horas
-}
 
 const TURNO_INICIAL = { cancha_id: '', dia_semana: 1, hora_desde: '', hora_hasta: '', nombre: '' }
 
 function aFormulario(config) {
-  return { ...config, hora_apertura: toTimeInput(config.hora_apertura), hora_cierre: toTimeInput(config.hora_cierre) }
+  return { ...config }
 }
 
-const CAMPOS = ['precio_cancha_default', 'monto_senia_default', 'adicional_pelotas', 'hora_apertura', 'hora_cierre', 'duracion_turno', 'direccion', 'alias_transferencia', 'telefono_whatsapp']
+const CAMPOS = ['adicional_pelotas', 'direccion', 'alias_transferencia', 'telefono_whatsapp']
 
 function mismoValor(a, b) {
   const textoA = String(a ?? '')
@@ -63,22 +44,34 @@ function ConfiguracionPage() {
   const [turnoForm, setTurnoForm] = useState(TURNO_INICIAL)
 
   useEffect(() => {
-    Promise.all([apiFetch('/config'), apiFetch('/canchas'), apiFetch('/turnos-fijos')])
+    Promise.all([apiFetch('/config'), apiFetch('/canchas/todas'), apiFetch('/turnos-fijos')])
       .then(([config, canchasData, turnosData]) => {
         setForm(aFormulario(config))
         setGuardado(aFormulario(config))
         setCanchas(canchasData)
         setTurnos(turnosData)
-        if (canchasData.length > 0) setTurnoForm((current) => ({ ...current, cancha_id: canchasData[0].id }))
+        const primera = canchasData.find((c) => c.activo)
+        if (primera) setTurnoForm((current) => ({ ...current, cancha_id: primera.id }))
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
   }, [])
 
-  const duracion = Number(form?.duracion_turno ?? 90)
-  const horas = horasDeGrilla(form?.hora_apertura, form?.hora_cierre, duracion)
+  // Los horarios del formulario de turno fijo son los de la cancha elegida.
+  const canchaTurno = canchas.find((c) => c.id === turnoForm.cancha_id)
+  const duracion = canchaTurno?.duracion_turno ?? 90
+  const horas = canchaTurno ? horasDeGrilla(canchaTurno.hora_apertura, canchaTurno.hora_cierre, duracion) : []
   const finales = horas.map((hora) => sumarMinutos(hora, duracion))
-  const cierreEsMedianoche = form?.hora_cierre === '00:00' || form?.hora_cierre === '23:59'
+  const cierreEsMedianoche = cierraAMedianoche(canchaTurno?.hora_cierre)
+
+  async function guardarCancha(id, body) {
+    await apiFetch(id ? `/canchas/${id}` : '/canchas', { method: id ? 'PATCH' : 'POST', body })
+    const actualizadas = await apiFetch('/canchas/todas')
+    setCanchas(actualizadas)
+    if (!actualizadas.some((c) => c.id === turnoForm.cancha_id && c.activo)) {
+      setTurnoForm((current) => ({ ...current, cancha_id: actualizadas.find((c) => c.activo)?.id ?? '', hora_desde: '', hora_hasta: '' }))
+    }
+  }
 
   function handleChange(e) {
     const { name, value } = e.target
@@ -91,12 +84,7 @@ function ConfiguracionPage() {
     setError('')
     setSaved(false)
     setLoading(true)
-    const payload = { ...form }
-    for (const key of ['hora_apertura', 'hora_cierre']) {
-      if (payload[key]) payload[key] = `${payload[key]}:00`
-      else delete payload[key]
-    }
-    payload.duracion_turno = Number(payload.duracion_turno)
+    const payload = Object.fromEntries(CAMPOS.map((campo) => [campo, form[campo]]))
     try {
       const updated = await apiFetch('/config', { method: 'PATCH', body: payload })
       setForm(aFormulario(updated))
@@ -111,6 +99,8 @@ function ConfiguracionPage() {
 
   function handleTurnoChange(changes) {
     setTurnoForm((current) => {
+      // Al cambiar de cancha cambia la grilla: se vuelve a elegir el horario.
+      if ('cancha_id' in changes) return { ...current, ...changes, hora_desde: '', hora_hasta: '' }
       if (!('hora_desde' in changes)) return { ...current, ...changes }
       const index = horas.indexOf(changes.hora_desde)
       const siguiente = finales[index] ?? ''
@@ -132,7 +122,7 @@ function ConfiguracionPage() {
           nombre: turnoForm.nombre,
         },
       })
-      setTurnoForm({ ...TURNO_INICIAL, cancha_id: canchas[0]?.id ?? '' })
+      setTurnoForm({ ...TURNO_INICIAL, cancha_id: turnoForm.cancha_id })
       setShowTurno(false)
       setTurnos(await apiFetch('/turnos-fijos'))
     } catch (err) { setError(err.message) }
@@ -175,11 +165,13 @@ function ConfiguracionPage() {
     <div className="cfg">
       <header className="cfg-cabecera">
         <h1 className="cfg-titulo">Configuración</h1>
-        <p className="cfg-ayuda">Precios, horarios y datos que ve el jugador al reservar, y los turnos fijos del club.</p>
+        <p className="cfg-ayuda">Canchas con sus precios y horarios, datos que ve el jugador al reservar y los turnos fijos del club.</p>
       </header>
 
+      <CourtsSection canchas={canchas} onGuardar={guardarCancha} />
+
       <form className="cfg-form" onSubmit={handleSubmit}>
-        <ClubSettingsForm form={form} horas={horas} onChange={handleChange} />
+        <ClubSettingsForm form={form} onChange={handleChange} />
 
         {(cambios || saved || (error && !showTurno)) && (
           <div className={`cfg-barra ${cambios ? 'pendiente' : ''}`} role="status">

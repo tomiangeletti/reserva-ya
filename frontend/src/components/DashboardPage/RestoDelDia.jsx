@@ -10,11 +10,11 @@ const ESTADOS = {
 }
 
 /** Turnos ocupados que todavía no terminaron hoy, en orden de horario. */
-function RestoDelDia({ grilla, duracion, ahora }) {
+function RestoDelDia({ grilla, ahora }) {
   const minuto = minutosDelDia(ahora)
   const turnos = grilla
     .flatMap((cancha) => cancha.slots
-      .filter((slot) => slot.estado !== 'libre' && aMinutos(slot.hora_inicio) + duracion > minuto)
+      .filter((slot) => slot.estado !== 'libre' && aMinutos(slot.hora_inicio) + cancha.duracion_turno > minuto)
       .map((slot) => ({ ...slot, cancha: cancha.cancha_nombre, clave: `${cancha.cancha_id}-${slot.hora_inicio}` })))
     .sort((a, b) => aMinutos(a.hora_inicio) - aMinutos(b.hora_inicio) || a.cancha.localeCompare(b.cancha))
 

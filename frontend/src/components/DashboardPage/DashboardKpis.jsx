@@ -15,10 +15,13 @@ function Kpi({ etiqueta, children, detalle }) {
  * `grilla` o `pendientes` en null = todavía no cargaron (o fallaron): ese indicador muestra "—".
  * "Por confirmar" usa `totalPendientes`, el mismo número que el sidebar (pendientes de cualquier fecha).
  */
-function DashboardKpis({ grilla, pendientes, totalPendientes, precio, ahora }) {
+function DashboardKpis({ grilla, pendientes, totalPendientes, ahora }) {
   const sinGrilla = grilla === null
-  const slots = (grilla ?? []).flatMap((cancha) => cancha.slots.map((slot) => ({ ...slot, cancha: cancha.cancha_nombre })))
+  const slots = (grilla ?? []).flatMap((cancha) =>
+    cancha.slots.map((slot) => ({ ...slot, cancha: cancha.cancha_nombre, precio: Number(cancha.precio) })))
   const ocupados = slots.filter((slot) => slot.estado !== 'libre')
+  // Cada cancha tiene su precio: el ingreso es la suma de los turnos ocupados.
+  const ingreso = ocupados.reduce((total, slot) => total + slot.precio, 0)
   const porcentaje = slots.length ? Math.round((ocupados.length / slots.length) * 100) : 0
 
   const minutoActual = minutosDelDia(ahora)
@@ -64,9 +67,9 @@ function DashboardKpis({ grilla, pendientes, totalPendientes, precio, ahora }) {
 
       <Kpi
         etiqueta="Ingreso estimado de hoy"
-        detalle={sinGrilla || !precio ? null : `${ocupados.length} turnos a ${formatoPrecio(precio)}`}
+        detalle={sinGrilla ? null : `${ocupados.length} turno${ocupados.length === 1 ? '' : 's'} ocupado${ocupados.length === 1 ? '' : 's'}`}
       >
-        {sinGrilla || !precio ? vacio : <span className="dash-mono">{formatoPrecio(ocupados.length * Number(precio))}</span>}
+        {sinGrilla ? vacio : <span className="dash-mono">{formatoPrecio(ingreso)}</span>}
       </Kpi>
     </section>
   )

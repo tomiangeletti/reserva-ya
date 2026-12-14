@@ -16,7 +16,6 @@ from ..schemas import (
 )
 from ..slots import (
     SinConfiguracionError,
-    get_configuracion,
     hoy_local,
     slot_ya_paso,
     slots_del_dia,
@@ -53,16 +52,12 @@ def crear_reserva(
         )
 
     try:
-        config = get_configuracion(db, tenant.club.id)
-    except SinConfiguracionError as exc:
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
-
-    try:
         slots = slots_del_dia(
             db,
             payload.cancha_id,
             payload.fecha,
             club_id=tenant.club.id,
+            cancha=cancha,
         )
     except SinConfiguracionError as exc:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
@@ -84,8 +79,8 @@ def crear_reserva(
         hora_inicio=payload.hora_inicio,
         nombre_cliente=payload.nombre_cliente,
         telefono_cliente=payload.telefono_cliente,
-        precio_cancha=config.precio_cancha_default,
-        monto_senia=config.monto_senia_default,
+        precio_cancha=cancha.precio,
+        monto_senia=cancha.monto_senia,
         estado="PENDIENTE",
         creado_en=ahora,
         expira_en=ahora + timedelta(minutes=TIMEOUT_MINUTOS),

@@ -24,6 +24,7 @@ DEFAULT_TRANSFER_ALIAS = "(completar alias MP)"
 DEFAULT_COURT_PRICE = Decimal("30000.00")
 DEFAULT_DEPOSIT = Decimal("5000.00")
 DEFAULT_OPENING_TIME = time(9, 0)
+DEFAULT_SPORT = "Pádel"
 DEFAULT_CLOSING_TIME = time(23, 0)
 
 _SUBDOMAIN_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -212,6 +213,12 @@ def create_club(
                 club_id=club.id,
                 nombre=court_name,
                 activo=True,
+                deporte=DEFAULT_SPORT,
+                precio=court_price,
+                monto_senia=deposit,
+                duracion_turno=duracion_turno,
+                hora_apertura=opening_time,
+                hora_cierre=closing_time,
                 created_at=now,
                 updated_at=now,
             )

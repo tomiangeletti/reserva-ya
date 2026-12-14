@@ -242,15 +242,22 @@ function ClubDetallePage() {
               <Dato label="Dirección">{club.config.direccion || '—'}</Dato>
               <Dato label="Alias"><span className="pl-mono">{club.config.alias_transferencia || '—'}</span></Dato>
               <Dato label="WhatsApp"><span className="pl-mono">{club.config.telefono_whatsapp || '—'}</span></Dato>
-              <Dato label="Precio / seña">
-                <span className="pl-mono">{formatoPrecio(club.config.precio_cancha)} / {formatoPrecio(club.config.monto_senia)}</span>
-              </Dato>
-              <Dato label="Horario">
-                <span className="pl-mono">{club.config.hora_apertura.slice(0, 5)}–{club.config.hora_cierre.slice(0, 5)}</span>
-                <span className="pl-sub">turnos de {duracionLegible(club.config.duracion_turno)}</span>
-              </Dato>
             </section>
           )}
+
+          <section className="pl-panel">
+            <PanelCabecera titulo="Canchas" descripcion="Precio, seña y horario de cada una." />
+            {club.canchas_detalle.map((c) => (
+              <Dato key={c.id} label={c.nombre}>
+                <span className={c.activo ? '' : 'pl-sub'}>
+                  {c.deporte}{!c.activo && ' · desactivada'}
+                </span>
+                <span className="pl-sub pl-mono">
+                  {formatoPrecio(c.precio)} · seña {formatoPrecio(c.monto_senia)} · {c.hora_apertura.slice(0, 5)}–{c.hora_cierre.slice(0, 5)} · {duracionLegible(c.duracion_turno)}
+                </span>
+              </Dato>
+            ))}
+          </section>
         </div>
       </div>
     </div>

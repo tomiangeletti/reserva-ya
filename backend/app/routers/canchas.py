@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import Cancha
 from ..schemas import CanchaOut
+from ..slots import orden_canchas
 from ..tenant import PublicTenant, get_public_tenant
 
 router = APIRouter(prefix="/canchas", tags=["canchas"])
@@ -21,5 +22,5 @@ def listar_canchas(
             Cancha.activo.is_(True),
             Cancha.club_id == tenant.club.id,
         )
-        .order_by(func.length(Cancha.nombre), Cancha.nombre)
+        .order_by(*orden_canchas())
     ).all()

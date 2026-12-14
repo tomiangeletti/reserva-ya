@@ -102,6 +102,12 @@ def seed() -> None:
                             club_id=club.id,
                             nombre=f"Cancha {number}",
                             activo=True,
+                            deporte="Pádel",
+                            precio=Decimal("30000.00"),
+                            monto_senia=Decimal("5000.00"),
+                            duracion_turno=90,
+                            hora_apertura=time(9, 0),
+                            hora_cierre=time(23, 0),
                             created_at=now,
                             updated_at=now,
                         )

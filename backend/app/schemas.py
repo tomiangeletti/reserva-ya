@@ -28,7 +28,23 @@ class AdminMe(BaseModel):
 # ---------- Canchas ----------
 class CanchaCreate(BaseModel):
     nombre: str = Field(min_length=1, max_length=100)
-    activo: bool = True
+    deporte: str = Field(min_length=1, max_length=50)
+    precio: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    monto_senia: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    duracion_turno: int = Field(ge=30, le=240, multiple_of=5)
+    hora_apertura: time
+    hora_cierre: time
+
+
+class CanchaUpdate(BaseModel):
+    nombre: str | None = Field(default=None, min_length=1, max_length=100)
+    deporte: str | None = Field(default=None, min_length=1, max_length=50)
+    precio: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
+    monto_senia: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
+    duracion_turno: int | None = Field(default=None, ge=30, le=240, multiple_of=5)
+    hora_apertura: time | None = None
+    hora_cierre: time | None = None
+    activo: bool | None = None
 
 
 class CanchaOut(BaseModel):
@@ -37,6 +53,12 @@ class CanchaOut(BaseModel):
     id: UUID
     nombre: str
     activo: bool
+    deporte: str
+    precio: Decimal
+    monto_senia: Decimal
+    duracion_turno: int
+    hora_apertura: time
+    hora_cierre: time
 
 
 # ---------- Turnos fijos ----------
@@ -126,6 +148,9 @@ class SlotGrilla(BaseModel):
 class CanchaGrillaOut(BaseModel):
     cancha_id: UUID
     cancha_nombre: str
+    deporte: str
+    duracion_turno: int
+    precio: Decimal
     slots: list[SlotGrilla]
 
 
@@ -139,13 +164,8 @@ class ConfiguracionClubOut(BaseModel):
 
     direccion: str
     alias_transferencia: str
-    precio_cancha_default: Decimal
-    monto_senia_default: Decimal
     adicional_pelotas: Decimal
     telefono_whatsapp: str
-    hora_apertura: time
-    hora_cierre: time
-    duracion_turno: int
     club_nombre: str = ""
 
 
@@ -154,13 +174,8 @@ class ConfiguracionClubUpdate(BaseModel):
     alias_transferencia: str | None = Field(
         default=None, min_length=1, max_length=100
     )
-    precio_cancha_default: Decimal | None = Field(default=None, gt=0)
-    monto_senia_default: Decimal | None = Field(default=None, gt=0)
     adicional_pelotas: Decimal | None = Field(default=None, ge=0)
     telefono_whatsapp: str | None = Field(default=None, max_length=30)
-    hora_apertura: time | None = None
-    hora_cierre: time | None = None
-    duracion_turno: int | None = Field(default=None, ge=30, le=240, multiple_of=5)
 
 # ---------- Password Reset ----------
 class ForgotPasswordRequest(BaseModel):
@@ -224,11 +239,6 @@ class PlataformaClubConfig(BaseModel):
     direccion: str
     alias_transferencia: str
     telefono_whatsapp: str
-    precio_cancha: Decimal
-    monto_senia: Decimal
-    hora_apertura: time
-    hora_cierre: time
-    duracion_turno: int
 
 
 class PlataformaClubDetalle(PlataformaClubResumen):
@@ -237,6 +247,7 @@ class PlataformaClubDetalle(PlataformaClubResumen):
     reservas_confirmadas_30d: int
     reservas_vencidas_30d: int
     config: PlataformaClubConfig | None
+    canchas_detalle: list[CanchaOut]
     acciones: list[PlataformaAccionOut]
 
 

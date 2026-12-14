@@ -76,6 +76,13 @@ class Cancha(Base):
     )
     nombre: Mapped[str] = mapped_column(String(100), nullable=False)
     activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Cada cancha tiene su deporte, precio, seña y grilla horaria propios.
+    deporte: Mapped[str] = mapped_column(String(50), nullable=False, default="Pádel")
+    precio: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    monto_senia: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    duracion_turno: Mapped[int] = mapped_column(Integer, nullable=False, default=90)
+    hora_apertura: Mapped[time] = mapped_column(Time, nullable=False)
+    hora_cierre: Mapped[time] = mapped_column(Time, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(),
         nullable=False,
