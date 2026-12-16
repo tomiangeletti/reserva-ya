@@ -27,6 +27,7 @@ canchas y turnos desde el panel.
 - [Guías para agregar cosas](#guías-para-agregar-cosas)
 - [Ramas y flujo de trabajo](#ramas-y-flujo-de-trabajo)
 - [Calidad y CI](#calidad-y-ci)
+- [Deploy en Railway](#deploy-en-railway)
 - [Configuración y seguridad](#configuración-y-seguridad)
 - [Estado del proyecto](#estado-del-proyecto)
 
@@ -181,11 +182,14 @@ agrega como `Authorization: Bearer <token>` en cada llamada.
 │   │   ├── slots.py              # disponibilidad y grilla de turnos
 │   │   ├── scheduler.py          # vencimiento automático de reservas
 │   │   ├── seed.py               # club demo para desarrollo
+│   │   ├── serve.py              # arranque de producción (IPv4 + IPv6, 1 proceso)
 │   │   └── config.py             # configuración desde variables de entorno
 │   ├── alembic/versions/         # migraciones
 │   ├── requirements.txt
 │   ├── Dockerfile
-│   └── entrypoint.sh
+│   ├── entrypoint.sh             # espera la base y corre las migraciones
+│   ├── railway.json              # config del servicio en Railway
+│   └── .env.production.example   # variables de producción (plantilla)
 ├── frontend/
 │   ├── src/
 │   │   ├── App.jsx               # rutas
@@ -209,7 +213,9 @@ agrega como `Authorization: Bearer <token>` en cada llamada.
 │   │       └── whatsapp.js       #   links wa.me con mensaje prellenado
 │   ├── package.json
 │   ├── Dockerfile
-│   └── nginx.conf
+│   ├── railway.json
+│   └── nginx/default.conf.template  # sirve el build y pasa /api al backend
+├── ops/backup/                   # backup diario de Postgres a Cloudflare R2
 ├── docker-compose.yml            # PostgreSQL, API y frontend
 ├── .env.example                  # variables para Docker
 ├── .github/workflows/ci.yml      # lint y build del frontend, compilación del backend
@@ -562,6 +568,181 @@ GitHub Actions ([ci.yml](.github/workflows/ci.yml)) corre estos mismos
 chequeos en cada push y pull request. El backend todavía no tiene tests
 automatizados.
 
+## Deploy en Railway
+
+La landing sigue en Vercel (`reservas-ya.com.ar` y `www`). La app va en
+Railway con cuatro servicios del mismo proyecto:
+
+```text
+*.reservas-ya.com.ar (incluye panel.)
+        │
+  web       nginx: sirve el React y pasa /api al backend      frontend/
+        │   (red privada de Railway, conserva el Host)
+  backend   FastAPI + APScheduler, 1 réplica                  backend/
+        │
+  Postgres  base administrada por Railway
+        ▲
+  backup    cron diario: pg_dump → Cloudflare R2              ops/backup/
+```
+
+Cosas que el código ya resuelve:
+
+- `DATABASE_URL` de Railway (`postgresql://...`) se convierte sola al driver
+  `postgresql+psycopg://` ([config.py](backend/app/config.py)).
+- Con `ENVIRONMENT=production` el backend no arranca si `JWT_SECRET` es el de
+  ejemplo o tiene menos de 32 caracteres, y no expone `/docs`.
+- Las migraciones corren solas al arrancar el backend
+  ([entrypoint.sh](backend/entrypoint.sh)).
+- El backend escucha en IPv4 e IPv6 ([serve.py](backend/app/serve.py)): la red
+  privada de Railway puede ser solo IPv6.
+- Un solo proceso y una sola réplica: el scheduler que vence las reservas corre
+  dentro del backend y con más réplicas se duplicaría.
+- Healthchecks: `/api/health` (backend, verifica la base) y `/healthz` (web).
+
+### 1. Proyecto y base
+
+1. En Railway: **New Project → Deploy from GitHub repo** y elegí
+   `reserva-ya`. Eso crea un primer servicio; va a ser el `backend`.
+2. En el proyecto: **Create → Database → PostgreSQL**. Queda un servicio
+   `Postgres`.
+
+### 2. Servicio `backend`
+
+En **Settings** del servicio:
+
+- Nombre del servicio: `backend` (se usa en las referencias de abajo).
+- **Source → Root Directory**: `/backend`.
+- **Source → Branch**: `main` (cada push a `main` despliega).
+- **Config-as-code → Railway config file**: `/backend/railway.json`
+  (la ruta es desde la raíz del repo, no desde el Root Directory).
+- **Networking**: no hace falta dominio público.
+
+En **Variables → Raw Editor** pegá
+[backend/.env.production.example](backend/.env.production.example) y
+completá `JWT_SECRET`:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+`DATABASE_URL=${{Postgres.DATABASE_URL}}` es una referencia: Railway la
+completa con la URL interna de la base.
+
+### 3. Servicio `web`
+
+**Create → GitHub Repo** con el mismo repo, y en **Settings**:
+
+- Nombre: `web`.
+- **Root Directory**: `/frontend`. **Branch**: `main`.
+- **Railway config file**: `/frontend/railway.json`.
+
+Variables:
+
+```text
+BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:8000
+```
+
+Para probar antes de tocar el DNS, en **Networking → Generate Domain** se
+puede crear un dominio `*.up.railway.app`: `/healthz` tiene que responder
+`ok` (los clubes no van a abrir ahí, porque se resuelven por subdominio de
+`reservas-ya.com.ar`).
+
+### 4. Dominio y DNS (en Vercel)
+
+1. En el servicio `web`: **Networking → Custom Domain** →
+   `*.reservas-ya.com.ar`. Cubre todos los clubes y también
+   `panel.reservas-ya.com.ar`.
+2. Railway muestra los registros a crear, normalmente un `CNAME` para `*` y
+   otro para `_acme-challenge` (para el certificado HTTPS del comodín).
+3. En Vercel: **Domains → reservas-ya.com.ar → DNS Records → Add**, cargá
+   exactamente esos registros.
+4. No toques los registros de la raíz ni de `www`: son de la landing. Los
+   registros explícitos tienen prioridad sobre el comodín, así que la landing
+   sigue funcionando. Si algún proyecto de Vercel tiene configurado
+   `*.reservas-ya.com.ar` como dominio, hay que quitárselo.
+
+Cuando Railway marque el dominio como verificado (puede tardar unos minutos),
+`https://panel.reservas-ya.com.ar` abre el login del panel interno.
+
+### 5. Primer usuario del panel y primer club
+
+Con la [CLI de Railway](https://docs.railway.com/guides/cli) instalada y el
+proyecto vinculado (`railway link`):
+
+```powershell
+railway ssh --service backend
+```
+
+y adentro del contenedor:
+
+```sh
+python -m app.commands.create_platform_user --email vos@tudominio.com --name "Tu nombre"
+```
+
+Después los clubes se crean desde el panel.
+
+### 6. Emails (recuperación de contraseña)
+
+Los emails salen de `no-reply@reservas-ya.com.ar` por
+[Resend](https://resend.com). En Resend agregá el dominio
+`reservas-ya.com.ar`, cargá en el DNS de Vercel los registros que te pida
+(SPF, DKIM) y poné la API key en `RESEND_API_KEY` del backend. En producción,
+sin esa variable, pedir el email de recuperación da error.
+
+### 7. Backups a Cloudflare R2
+
+1. En Cloudflare → **R2**: creá un bucket privado (por ejemplo
+   `reservasya-backups`). En **Settings → Object lifecycle rules** agregá una
+   regla que borre los objetos de más de 30 días.
+2. **R2 → Manage API tokens → Create**: permiso *Object Read & Write* solo
+   sobre ese bucket. Guardá el Access Key ID, el Secret y el endpoint
+   (`https://<account_id>.r2.cloudflarestorage.com`).
+3. En Railway: **Create → GitHub Repo**, mismo repo. Nombre `backup`,
+   **Root Directory** `/ops/backup`, **Railway config file**
+   `/ops/backup/railway.json`. Corre todos los días a las 07:00 UTC (04:00 en
+   Argentina) y termina.
+4. Variables del servicio:
+
+```text
+DATABASE_URL=${{Postgres.DATABASE_URL}}
+R2_ENDPOINT=https://<account_id>.r2.cloudflarestorage.com
+R2_BUCKET=reservasya-backups
+AWS_ACCESS_KEY_ID=<access key del token>
+AWS_SECRET_ACCESS_KEY=<secret del token>
+```
+
+Después del primer deploy, revisá en los logs del servicio que diga
+`Subido a s3://...`.
+
+**Restaurar un backup** (descargado de R2), contra la URL pública de la base
+(`DATABASE_PUBLIC_URL` en las variables de `Postgres`):
+
+```powershell
+pg_restore --clean --if-exists --no-owner --dbname "<DATABASE_PUBLIC_URL>" reservasya_AAAA-MM-DD_HHMM.dump
+```
+
+Si el servidor es Postgres 16, puede aparecer un aviso por
+`transaction_timeout`: es inofensivo. La imagen de backup usa `pg_dump` 17;
+si Railway pasa la base a una versión mayor, cambiá `PG_MAJOR` en
+[ops/backup/Dockerfile](ops/backup/Dockerfile).
+
+### Deploys siguientes
+
+Cada push a `main` vuelve a desplegar `backend` y `web`. Las migraciones
+corren al arrancar el backend nuevo mientras el anterior sigue atendiendo, así
+que conviene que sean compatibles hacia atrás (agregar columnas antes que
+renombrar o borrar).
+
+### Probar las imágenes en local
+
+`docker compose up --build` usa las mismas imágenes. Para probar el backup sin
+subir nada:
+
+```powershell
+docker build -t reservasya-backup ops/backup
+docker run --rm --network eltunel_default -e BACKUP_DRY_RUN=1 -e DATABASE_URL="postgresql://eltunel:<password>@db:5432/eltunel" reservasya-backup
+```
+
 ## Configuración y seguridad
 
 Los valores sensibles van en variables de entorno. Nunca subas `.env`,
@@ -586,7 +767,7 @@ Próximos pasos previstos:
 - Personalización por club (logo y color de acento en la página de reservas).
 - Rebranding de la landing con el diseño nuevo y un club demo.
 - Seña online con Mercado Pago, opcional por club.
-- Tests del backend, backups y monitoreo antes de producción.
+- Tests del backend y monitoreo antes de producción.
 
 ## Licencia
 

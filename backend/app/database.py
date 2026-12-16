@@ -9,7 +9,13 @@ _connect_args = (
     else {}
 )
 
-engine = create_engine(settings.database_url, connect_args=_connect_args)
+# pool_pre_ping: en la nube las conexiones ociosas se cortan; se revalidan
+# antes de usarlas para no devolver un 500 después de un rato sin tráfico.
+engine = create_engine(
+    settings.database_url,
+    connect_args=_connect_args,
+    pool_pre_ping=True,
+)
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 
 

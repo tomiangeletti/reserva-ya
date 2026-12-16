@@ -1,4 +1,13 @@
+import re
+
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Secretos de ejemplo que nunca pueden llegar a producción.
+SECRETOS_DE_EJEMPLO = {
+    "dev-secret-change-me",
+    "replace-with-a-long-random-secret",
+}
 
 
 class Settings(BaseSettings):
@@ -35,6 +44,27 @@ class Settings(BaseSettings):
     plataforma_jwt_expire_minutes: int = 240
 
     environment: str = "development"
+
+    @field_validator("database_url")
+    @classmethod
+    def usar_driver_psycopg(cls, valor: str) -> str:
+        """Railway y otros proveedores dan la URL como postgres:// o postgresql://.
+        SQLAlchemy necesita el driver explícito (psycopg 3)."""
+        return re.sub(r"^postgres(ql)?://", "postgresql+psycopg://", valor)
+
+    @model_validator(mode="after")
+    def validar_produccion(self) -> "Settings":
+        if self.environment != "production":
+            return self
+        if self.jwt_secret in SECRETOS_DE_EJEMPLO or len(self.jwt_secret) < 32:
+            raise ValueError(
+                "JWT_SECRET de producción inválido: usá un valor aleatorio de al "
+                "menos 32 caracteres (por ejemplo: python -c \"import secrets; "
+                "print(secrets.token_urlsafe(48))\")."
+            )
+        if "localhost" in self.database_url:
+            raise ValueError("DATABASE_URL apunta a localhost en producción.")
+        return self
 
 
 settings = Settings()

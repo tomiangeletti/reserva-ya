@@ -1,0 +1,70 @@
+# Plantilla: la imagen oficial de nginx reemplaza ${VARIABLES} al arrancar
+# (solo las definidas en el entorno; $host, $uri, etc. quedan intactas).
+#   PORT         puerto donde escucha (Railway lo define; local 8080)
+#   BACKEND_URL  http://host:puerto del backend, sin barra final
+#   NGINX_LOCAL_RESOLVERS  DNS del contenedor (lo completa la imagen)
+
+# Esquema original: detrás del proxy de Railway llega en X-Forwarded-Proto.
+map $http_x_forwarded_proto $proto_original {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
+server {
+    listen ${PORT};
+    listen [::]:${PORT};
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Resolver en cada pedido (no al arrancar): así nginx inicia aunque el
+    # backend todavía no esté, y sigue funcionando si cambia de IP.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    set $backend ${BACKEND_URL};
+
+    client_max_body_size 5m;
+    server_tokens off;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header X-Frame-Options DENY always;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    # API -> backend. El Host original se conserva: el backend resuelve el
+    # club por el subdominio.
+    location /api/ {
+        proxy_pass $backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $proto_original;
+        proxy_read_timeout 60s;
+    }
+
+    # Archivos con hash en el nombre: se pueden cachear para siempre.
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable" always;
+        add_header X-Content-Type-Options nosniff always;
+        try_files $uri =404;
+    }
+
+    # SPA: cualquier ruta cae en index.html, que nunca se cachea para que
+    # un deploy nuevo se vea al instante.
+    location / {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options DENY always;
+        try_files $uri $uri/ /index.html;
+    }
+}

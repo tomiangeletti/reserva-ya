@@ -3,12 +3,14 @@ set -e
 
 # Espera a que la base de datos esté lista (por si el healthcheck de compose no alcanza)
 python - <<'PY'
-import os
 import time
 
 from sqlalchemy import create_engine, text
 
-engine = create_engine(os.environ["DATABASE_URL"])
+from app.config import settings
+
+# Usa la URL ya normalizada (postgres:// -> postgresql+psycopg://).
+engine = create_engine(settings.database_url)
 for _ in range(30):
     try:
         with engine.connect() as conn:
