@@ -70,7 +70,7 @@ tiene, quedan las iniciales o la marca de Reservas ya.
 - Alta de clubes con contraseña temporal y un mensaje listo para mandarle al
   dueño.
 - Ficha de cada club: activar Básico, extender la prueba, suspender,
-  reactivar, notas internas e historial de cambios.
+  reactivar, notas internas, historial de cambios y eliminar el club.
 
 **Plataforma**
 
@@ -395,6 +395,13 @@ Cómo funcionan las acciones:
   disponible" hasta que lo reactive.
 - **Reactivar:** un Básico vuelve a activo; un Free vuelve a prueba solo si no
   venció (si venció, primero extiendo la prueba o activo el Básico).
+- **Eliminar:** borra el club con todo lo suyo (admin, canchas, configuración,
+  logo, reservas, turnos fijos, bloqueos e historial) y deja libre el
+  subdominio. No se puede deshacer: para confirmar hay que escribir el
+  subdominio, y el backend lo vuelve a validar. Como el historial se borra con
+  el club, queda registrado en el log del backend quién lo eliminó. Para un
+  club que solo deja de pagar conviene suspenderlo: así no se pierden sus
+  datos.
 
 ## Comandos de gestión de clubes
 
@@ -525,6 +532,7 @@ plataforma):
 | POST | `/api/plataforma/clubes/{id}/suspender` | suspender |
 | POST | `/api/plataforma/clubes/{id}/reactivar` | reactivar |
 | PATCH | `/api/plataforma/clubes/{id}/notas` | guardar notas internas |
+| POST | `/api/plataforma/clubes/{id}/eliminar` | eliminar el club (`confirmacion` = su subdominio) |
 
 ## Diseño y estilos
 

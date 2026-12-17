@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 
+import EliminarClub from '../../components/PlataformaPage/EliminarClub'
 import EstadoClub from '../../components/PlataformaPage/EstadoClub'
 import {
   ACCIONES,
@@ -18,6 +19,7 @@ import { duracionLegible, formatoPrecio } from '../../utils/tiempo'
 
 function ClubDetallePage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const api = useApiPlataforma()
   const [club, setClub] = useState(null)
   const [error, setError] = useState('')
@@ -51,6 +53,11 @@ function ClubDetallePage() {
       setOcupado(false)
       setConfirmando(null)
     }
+  }
+
+  async function eliminarClub(confirmacion) {
+    await api(`/clubes/${id}/eliminar`, { method: 'POST', body: { confirmacion } })
+    navigate('/', { replace: true, state: { eliminado: club.nombre } })
   }
 
   if (!club) {
@@ -217,6 +224,8 @@ function ClubDetallePage() {
               </ol>
             )}
           </section>
+
+          <EliminarClub club={club} onEliminar={eliminarClub} />
         </div>
 
         <div className="pl-columna">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Plus, Search, X } from 'lucide-react'
 
 import EstadoClub from '../../components/PlataformaPage/EstadoClub'
@@ -24,6 +24,8 @@ const FILTROS = [
 function ClubesPage() {
   const api = useApiPlataforma()
   const navigate = useNavigate()
+  // Viene de la ficha después de eliminar un club.
+  const eliminado = useLocation().state?.eliminado
   const [clubes, setClubes] = useState(null)
   const [error, setError] = useState('')
   const [filtro, setFiltro] = useState('todos')
@@ -64,6 +66,7 @@ function ClubesPage() {
         </Button2>
       </header>
 
+      {eliminado && <p className="pl-ok" role="status">Se eliminó el club {eliminado}.</p>}
       {error && <p className="pl-error" role="alert">{error}</p>}
 
       <section className="pl-kpis" aria-label="Resumen">

@@ -247,10 +247,16 @@ class PlataformaClubDetalle(PlataformaClubResumen):
     trial_inicia_en: datetime | None
     reservas_confirmadas_30d: int
     reservas_vencidas_30d: int
+    reservas_totales: int
     config: PlataformaClubConfig | None
     logo_url: str | None
     canchas_detalle: list[CanchaOut]
     acciones: list[PlataformaAccionOut]
+
+
+class PlataformaClubEliminar(BaseModel):
+    # Hay que escribir el subdominio del club para confirmar.
+    confirmacion: str = Field(min_length=1, max_length=80)
 
 
 class PlataformaClubCrear(BaseModel):

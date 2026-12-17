@@ -797,3 +797,31 @@ a.pl-dato-valor {
   max-width: 120px;
   object-fit: contain;
 }
+
+/* --- Eliminar club --- */
+
+.pl-peligro {
+  border-color: var(--danger-border);
+}
+
+.pl-peligro-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 18px 16px;
+}
+
+.pl-peligro-alerta {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.pl-peligro-label {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.pl-peligro-label .pl-mono {
+  color: var(--text-h);
+}

@@ -5,11 +5,12 @@ Todo lo de acá exige el subdominio del panel y un usuario de plataforma (ver
 `plataforma_acciones`.
 """
 from datetime import datetime, timedelta, timezone
+import logging
 import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -33,6 +34,7 @@ from ..schemas import (
     PlataformaClubCrear,
     PlataformaClubCreado,
     PlataformaClubDetalle,
+    PlataformaClubEliminar,
     PlataformaClubResumen,
     PlataformaExtenderPrueba,
     PlataformaLoginRequest,
@@ -41,6 +43,7 @@ from ..schemas import (
     Token,
 )
 from ..logos import url_logo
+from ..storage import get_almacenamiento
 from ..slots import orden_canchas
 from ..security import SCOPE_PLATAFORMA, create_access_token, hash_password, verify_password
 
@@ -50,6 +53,7 @@ router = APIRouter(prefix="/plataforma", tags=["plataforma"])
 # existe, para que la respuesta tarde lo mismo y no delate qué emails hay.
 _HASH_FALSO = hash_password(secrets.token_urlsafe(16))
 _LIMITE_ACCIONES = 50
+logger = logging.getLogger(__name__)
 # Sin caracteres que se confunden al dictarla o copiarla (0/O, 1/l/I, - y _).
 _ALFABETO_PASSWORD = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -204,6 +208,9 @@ def _detalle(db: Session, club_id: UUID) -> PlataformaClubDetalle:
         ).all()
     )
     cfg = db.scalar(select(ConfiguracionClub).where(ConfiguracionClub.club_id == club.id))
+    reservas_totales = db.scalar(
+        select(func.count()).select_from(Reserva).where(Reserva.club_id == club.id)
+    ) or 0
     acciones = db.scalars(
         select(PlataformaAccion)
         .where(PlataformaAccion.club_id == club.id)
@@ -217,6 +224,7 @@ def _detalle(db: Session, club_id: UUID) -> PlataformaClubDetalle:
         trial_inicia_en=sus.trial_inicia_en,
         reservas_confirmadas_30d=por_estado.get("CONFIRMADA", 0),
         reservas_vencidas_30d=por_estado.get("EXPIRADA", 0),
+        reservas_totales=reservas_totales,
         config=PlataformaClubConfig(
             direccion=cfg.direccion,
             alias_transferencia=cfg.alias_transferencia,
@@ -385,3 +393,44 @@ def guardar_notas(
     _registrar(db, usuario, club, "NOTAS_EDITADAS")
     db.commit()
     return _detalle(db, club.id)
+
+
+@router.post("/clubes/{club_id}/eliminar", status_code=status.HTTP_204_NO_CONTENT)
+def eliminar_club(
+    club_id: UUID,
+    payload: PlataformaClubEliminar,
+    db: Session = Depends(get_db),
+    usuario: PlataformaUsuario = Depends(get_current_plataforma_usuario),
+):
+    """Borra el club y todo lo suyo. No se puede deshacer.
+
+    Para confirmar hay que mandar el subdominio exacto del club. La base borra
+    en cascada suscripción, admin, canchas, configuración, reservas, turnos
+    fijos, bloqueos e historial; el logo se borra del almacenamiento aparte.
+    """
+    club, _ = _get_club(db, club_id)
+    if payload.confirmacion.strip().lower() != club.subdominio:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="El subdominio no coincide: el club no se eliminó.",
+        )
+
+    subdominio, logo = club.subdominio, club.logo_key
+    reservas = db.scalar(
+        select(func.count()).select_from(Reserva).where(Reserva.club_id == club.id)
+    ) or 0
+    # DELETE directo: la base hace el borrado en cascada de todas las tablas.
+    db.execute(delete(Club).where(Club.id == club.id))
+    db.commit()
+
+    # El historial del club se borra con él: queda registro en el log.
+    logger.warning(
+        "Club eliminado desde el panel: %s (%s reservas) por %s",
+        subdominio, reservas, usuario.email,
+    )
+    if logo:
+        try:
+            get_almacenamiento().borrar(logo)
+        except Exception:
+            logger.exception("No se pudo borrar el logo %s del club eliminado", logo)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
