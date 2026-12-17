@@ -52,12 +52,16 @@ cuenta, y el club maneja reservas, canchas y turnos desde su panel.
 - Canchas: grilla por día con su propio calendario y bloqueos puntuales. Si hay
   canchas con horarios distintos (por ejemplo pádel de 90 minutos y fútbol de
   60), muestro una tabla por grupo.
-- Configuración: las canchas (nombre, deporte, precio, seña, horario y duración
-  del turno de cada una; alta y desactivación), los datos del club (dirección,
-  alias, WhatsApp, adicional pelotas) y los turnos fijos.
+- Configuración: el logo del club, las canchas (nombre, deporte, precio, seña,
+  horario y duración del turno de cada una; alta y desactivación), los datos
+  del club (dirección, alias, WhatsApp, adicional pelotas) y los turnos fijos.
 - Login con "Recordarme" (si se destilda, la sesión se cierra al cerrar el
   navegador), y recuperación y cambio de contraseña por email.
 - Página de ayuda.
+
+**Logo de cada club:** se muestra en la página de reservas, en el login y en
+el sidebar del panel, y en la ficha del club en el panel interno. Si el club no
+tiene, quedan las iniciales o la marca de Reservas ya.
 
 **Panel interno de la plataforma** (`panel.<dominio>`, solo para mí)
 
@@ -94,7 +98,7 @@ Cada request se asocia a un club según el subdominio del `Host`
 - `PublicTenant`: para los endpoints públicos. Devuelve 404 si el club no
   existe, está suspendido o se le venció la prueba.
 - `AdminTenant`: para los endpoints del panel. Además valida el JWT y que el
-  admin pertenezca a ese mismo club.
+  token se use en el subdominio de su propio club (si no, 401).
 
 **Mi regla de oro:** toda consulta a la base filtra por
 `club_id == tenant.club.id`. Todas las tablas con datos de un club (canchas,
@@ -144,6 +148,27 @@ Para no romper nada, el backend rechaza con un 409:
 - desactivar una cancha con reservas activas desde hoy, o la última cancha
   activa del club.
 
+### Logos y archivos subidos
+
+[backend/app/logos.py](backend/app/logos.py) nunca guarda el archivo tal como
+llega: lo abre con Pillow (si no es una imagen válida, lo rechaza), recorta el
+margen transparente, lo achica a 512 px como máximo y lo convierte a WebP. Así
+no queda metadata y todos los logos pesan poco. Acepta PNG, JPG, WebP y GIF de
+hasta 2 MB; SVG no, porque puede llevar scripts.
+
+[backend/app/storage.py](backend/app/storage.py) tiene dos almacenamientos con
+la misma interfaz, que elijo con `STORAGE_BACKEND`:
+
+- `local` (por defecto): guarda en `backend/media/`. Para desarrollo y Docker.
+- `s3`: Cloudflare R2 (o cualquier servicio compatible con S3), en un bucket
+  privado. Es el de producción: el disco de Railway se borra en cada deploy,
+  así que en producción con `local` las subidas responden 503.
+
+Los archivos los sirve el backend en `/api/media/...`, sin depender del club
+del subdominio (el panel interno también los muestra). Cada logo nuevo tiene un
+nombre único, así que se cachean para siempre; al reemplazarlo o quitarlo,
+borro el anterior.
+
 ### Estados de una reserva
 
 ```text
@@ -174,6 +199,7 @@ manda como `Authorization: Bearer <token>` en cada llamada.
 │   │   │   ├── canchas_admin.py  #   ABM de canchas, grilla, turnos fijos, bloqueos
 │   │   │   ├── config.py         #   datos del club
 │   │   │   ├── disponibilidad.py #   turnos libres (público)
+│   │   │   ├── media.py          #   sirve los logos guardados
 │   │   │   └── reservas.py       #   crear, listar, confirmar, cancelar
 │   │   ├── commands/             # gestión de clubes y usuarios del panel por consola
 │   │   ├── main.py               # app FastAPI, routers, scheduler y /api/health
@@ -185,6 +211,8 @@ manda como `Authorization: Bearer <token>` en cada llamada.
 │   │   ├── deps.py               # dependencias de FastAPI
 │   │   ├── security.py           # JWT, bcrypt y tokens de recuperación
 │   │   ├── email_utils.py        # envío de emails
+│   │   ├── logos.py              # validación y procesamiento de logos
+│   │   ├── storage.py            # almacenamiento de archivos (disco o R2)
 │   │   ├── slots.py              # disponibilidad y grilla de turnos
 │   │   ├── scheduler.py          # vencimiento automático de reservas
 │   │   ├── seed.py               # club demo para desarrollo
@@ -213,7 +241,7 @@ manda como `Authorization: Bearer <token>` en cada llamada.
 │   │   ├── components/           # piezas visuales agrupadas por pantalla
 │   │   │   ├── AdminLayout/  DashboardPage/  ReservasPage/  CanchasPage/
 │   │   │   ├── ConfiguracionPage/  ReservarPage/  LoginPage/  PlataformaPage/  ...
-│   │   │   └── ui/               #   genéricos: botón, selector de fecha, login, 404
+│   │   │   └── ui/               #   genéricos: botón, selector de fecha, login, logo, 404
 │   │   └── utils/
 │   │       ├── grilla.js         #   horarios de una cancha (igual que el backend)
 │   │       ├── tiempo.js         #   fechas relativas, hoy, reloj (useAhora)
@@ -457,7 +485,8 @@ documentación interactiva está en `/docs` (en producción la desactivo).
 | Método | Ruta | Acceso | Para qué |
 |---|---|---|---|
 | GET | `/api/health` | público | healthcheck (verifica la base) |
-| GET | `/api/config` | público | datos del club (el admin también puede hacer `PATCH`) |
+| GET | `/api/config` | público | datos del club con `logo_url` (el admin también puede hacer `PATCH`) |
+| GET | `/api/media/clubs/{id}/logo-{token}.webp` | público | logo de un club |
 | GET | `/api/canchas` | público | canchas activas |
 | GET | `/api/disponibilidad` | público | turnos libres de un día |
 | POST | `/api/reservas` | público | crear una reserva pendiente |
@@ -465,6 +494,8 @@ documentación interactiva está en `/docs` (en producción la desactivo).
 | POST | `/api/auth/forgot-password` | público | enviar el email de recuperación |
 | POST | `/api/auth/password/reset` | público | definir la contraseña nueva con el token |
 | GET | `/api/auth/me` | admin | datos del admin logueado |
+| POST | `/api/config/logo` | admin | subir o reemplazar el logo (multipart, campo `archivo`) |
+| DELETE | `/api/config/logo` | admin | quitar el logo |
 | GET | `/api/reservas?filtro=&busqueda=` | admin | listar (`hoy`, `proximas` o `todas`) |
 | GET | `/api/reservas/pendientes/count` | admin | cantidad de pendientes |
 | PATCH | `/api/reservas/{id}/confirmar` | admin | confirmar la seña |
@@ -488,7 +519,7 @@ plataforma):
 | GET | `/api/plataforma/auth/me` | usuario logueado |
 | GET | `/api/plataforma/clubes` | listado con estado y uso |
 | POST | `/api/plataforma/clubes` | crear club (devuelve la contraseña temporal) |
-| GET | `/api/plataforma/clubes/{id}` | ficha completa con canchas e historial |
+| GET | `/api/plataforma/clubes/{id}` | ficha completa con logo, canchas e historial |
 | POST | `/api/plataforma/clubes/{id}/activar-basico` | activar plan Básico |
 | POST | `/api/plataforma/clubes/{id}/extender-prueba` | sumar días (`dias`) |
 | POST | `/api/plataforma/clubes/{id}/suspender` | suspender |
@@ -606,12 +637,13 @@ Más detalles en [SECURITY.md](SECURITY.md).
 
 Hoy está implementado el alcance de la v1 de [PLAN.md](PLAN.md), con
 multi-club y suscripciones, el panel interno de la plataforma, la
-configuración propia de cada cancha, el rediseño completo del panel y de la
-página de reservas, y todo lo necesario para desplegar en Railway.
+configuración propia de cada cancha, el logo de cada club, el rediseño
+completo del panel y de la página de reservas, y todo lo necesario para
+desplegar en Railway.
 
 Lo próximo que tengo pensado:
 
-- Personalización por club (logo y color de acento en la página de reservas).
+- Color de acento por club en la página de reservas.
 - Rebranding de la landing con el diseño nuevo y un club demo.
 - Seña online con Mercado Pago, opcional por club.
 - Tests del backend, límite de intentos de login y monitoreo.

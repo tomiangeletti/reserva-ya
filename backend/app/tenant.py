@@ -85,6 +85,7 @@ def get_public_tenant(
     return resolve_public_tenant(request, db)
 
 def get_current_admin_tenant(
+        request: Request,
         credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
         db: Session = Depends(get_db),
 ) -> AdminTenant:
@@ -126,6 +127,15 @@ def get_current_admin_tenant(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail='Usuario no encontrado.'
+        )
+
+    # El token tiene que usarse en el subdominio de su propio club. Sin esto,
+    # el token de un club funcionaba en el subdominio de otro (operando sobre
+    # su propio club, pero con la marca del otro).
+    if get_request_subdomain(request) != club.subdominio:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sesión inválida o vencida.",
         )
 
     require_valid_suscripcion(club_suscripcion)

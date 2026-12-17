@@ -167,6 +167,7 @@ class ConfiguracionClubOut(BaseModel):
     adicional_pelotas: Decimal
     telefono_whatsapp: str
     club_nombre: str = ""
+    logo_url: str | None = None
 
 
 class ConfiguracionClubUpdate(BaseModel):
@@ -247,6 +248,7 @@ class PlataformaClubDetalle(PlataformaClubResumen):
     reservas_confirmadas_30d: int
     reservas_vencidas_30d: int
     config: PlataformaClubConfig | None
+    logo_url: str | None
     canchas_detalle: list[CanchaOut]
     acciones: list[PlataformaAccionOut]
 

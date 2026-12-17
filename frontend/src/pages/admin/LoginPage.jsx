@@ -8,6 +8,7 @@ import { useClub } from '../../api/club'
 import LoginForm from '../../components/LoginPage/LoginForm'
 import LoginCardSection from '../../components/ui/login-signup'
 import './LoginPage.css'
+import ClubLogo from '../../components/ui/club-logo'
 
 function LoginPage() {
   const { isAuthenticated, login } = useAuth()
@@ -47,7 +48,12 @@ function LoginPage() {
     <LoginCardSection
       marca={(
         <>
-          <img className="login-logo" src="/favicon-ry.svg" alt="" />
+          <ClubLogo
+            url={club?.logo_url}
+            nombre={nombre}
+            className="login-logo-club"
+            alternativa={<img className="login-logo" src="/favicon-ry.svg" alt="" />}
+          />
           {nombre}
         </>
       )}

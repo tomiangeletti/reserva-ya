@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from . import models  # noqa: F401  (registra las tablas en Base.metadata)
-from .routers import auth, canchas, canchas_admin, config, disponibilidad, plataforma, reservas
+from .routers import auth, canchas, canchas_admin, config, disponibilidad, media, plataforma, reservas
 from .scheduler import iniciar_scheduler
 from .config import settings
 from .database import SessionLocal
@@ -34,6 +34,7 @@ app.include_router(disponibilidad.router, prefix="/api")
 app.include_router(reservas.router, prefix="/api")
 app.include_router(canchas_admin.router, prefix="/api")
 app.include_router(plataforma.router, prefix="/api")
+app.include_router(media.router, prefix="/api")
 
 
 @app.get("/api/health", include_in_schema=False)

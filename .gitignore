@@ -52,3 +52,6 @@ asignar_mail.py
 login.json
 reserva.json
 reset.json
+
+# ── Archivos subidos en desarrollo (logos) ─────────────────
+backend/media/

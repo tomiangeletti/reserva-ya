@@ -73,15 +73,18 @@ function ClubDetallePage() {
       <Volver />
 
       <header className="pl-cabecera pl-cabecera-accion">
-        <div>
-          <div className="pl-titulo-fila">
-            <h1 className="pl-titulo">{club.nombre}</h1>
-            <EstadoClub estado={estado} />
+        <div className="pl-cabecera-club">
+          {club.logo_url && <img className="pl-logo" src={club.logo_url} alt={`Logo de ${club.nombre}`} />}
+          <div>
+            <div className="pl-titulo-fila">
+              <h1 className="pl-titulo">{club.nombre}</h1>
+              <EstadoClub estado={estado} />
+            </div>
+            <a className="pl-url pl-mono" href={club.url} target="_blank" rel="noreferrer">
+              {club.url.replace(/^https?:\/\//, '')}
+              <ExternalLink size={13} aria-hidden="true" />
+            </a>
           </div>
-          <a className="pl-url pl-mono" href={club.url} target="_blank" rel="noreferrer">
-            {club.url.replace(/^https?:\/\//, '')}
-            <ExternalLink size={13} aria-hidden="true" />
-          </a>
         </div>
       </header>
 

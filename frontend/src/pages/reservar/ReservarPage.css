@@ -452,3 +452,13 @@
     animation: none;
   }
 }
+
+/* Logo del club: alto fijo y ancho según la proporción, con tope. */
+.reservar-brand-logo {
+  flex: 0 0 auto;
+  display: block;
+  height: 40px;
+  width: auto;
+  max-width: 120px;
+  object-fit: contain;
+}

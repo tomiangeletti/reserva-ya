@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { apiFetch } from './client'
 
 const ClubContext = createContext(null)
+const ActualizarClubContext = createContext(() => {})
 
 /**
  * Resuelve el club del subdominio actual consultando /api/config.
@@ -38,10 +39,21 @@ export function ClubProvider({ children }) {
     )
   }
 
-  return <ClubContext.Provider value={estado.club}>{children}</ClubContext.Provider>
+  const actualizar = (club) => setEstado((actual) => ({ ...actual, club }))
+
+  return (
+    <ActualizarClubContext.Provider value={actualizar}>
+      <ClubContext.Provider value={estado.club}>{children}</ClubContext.Provider>
+    </ActualizarClubContext.Provider>
+  )
 }
 
 /** Configuración pública del club actual (o null si no se pudo cargar). */
 export function useClub() {
   return useContext(ClubContext)
+}
+
+/** Reemplaza los datos del club (por ejemplo, después de cambiar el logo). */
+export function useActualizarClub() {
+  return useContext(ActualizarClubContext)
 }

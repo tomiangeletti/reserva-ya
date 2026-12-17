@@ -33,7 +33,8 @@ export class ApiError extends Error {
  *
  * - `path` es relativo a la base (ej. "/auth/login" → /api/auth/login).
  * - Si hay token guardado (o lo pasás en `token`), agrega `Authorization: Bearer`.
- * - Si `body` es un objeto, lo manda como JSON.
+ * - Si `body` es un objeto, lo manda como JSON; si es FormData (archivos),
+ *   lo manda tal cual y el navegador arma el multipart.
  * - Ante una respuesta no-OK lanza `ApiError` con `status` y el `detail` del backend.
  * - Si la API responde 401, limpia el token guardado.
  *
@@ -51,7 +52,9 @@ export async function apiFetch(
   if (token) {
     options.headers.Authorization = `Bearer ${token}`
   }
-  if (body !== undefined) {
+  if (body instanceof FormData) {
+    options.body = body
+  } else if (body !== undefined) {
     options.headers['Content-Type'] = 'application/json'
     options.body = JSON.stringify(body)
   }

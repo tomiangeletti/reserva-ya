@@ -362,6 +362,8 @@ class Club(Base):
         String(80), unique=True, index=True, nullable=False
     )
     activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Clave del logo en el almacenamiento (ver storage.py); None = sin logo.
+    logo_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(),
         nullable=False,

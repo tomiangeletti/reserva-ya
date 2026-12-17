@@ -40,6 +40,7 @@ from ..schemas import (
     PlataformaNotas,
     Token,
 )
+from ..logos import url_logo
 from ..slots import orden_canchas
 from ..security import SCOPE_PLATAFORMA, create_access_token, hash_password, verify_password
 
@@ -221,6 +222,7 @@ def _detalle(db: Session, club_id: UUID) -> PlataformaClubDetalle:
             alias_transferencia=cfg.alias_transferencia,
             telefono_whatsapp=cfg.telefono_whatsapp,
         ) if cfg else None,
+        logo_url=url_logo(club.logo_key),
         canchas_detalle=db.scalars(
             select(Cancha).where(Cancha.club_id == club.id).order_by(*orden_canchas())
         ).all(),

@@ -12,7 +12,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Corre sin root.
+# media/: logos con STORAGE_BACKEND=local (docker compose monta un volumen).
 RUN chmod +x /app/entrypoint.sh \
+    && mkdir -p /app/media \
     && useradd --system --uid 10001 --no-create-home app \
     && chown -R app /app
 USER app

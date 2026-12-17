@@ -203,3 +203,11 @@
     transition: none;
   }
 }
+
+.login-logo-club {
+  display: block;
+  height: 28px;
+  width: auto;
+  max-width: 96px;
+  object-fit: contain;
+}

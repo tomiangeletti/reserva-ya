@@ -533,3 +533,54 @@
     animation-duration: 2.4s;
   }
 }
+
+/* --- Logo --- */
+
+.cfg-panel-logo {
+  margin-bottom: 20px;
+}
+
+.cfg-logo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 18px;
+}
+
+.cfg-logo-vista {
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 88px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.cfg-logo-vista.vacia {
+  border-style: dashed;
+}
+
+.cfg-logo-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.cfg-logo-vacio {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.cfg-logo-acciones {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cfg-logo-error {
+  flex-basis: 100%;
+  margin: 0;
+}

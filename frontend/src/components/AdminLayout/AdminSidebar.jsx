@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { CalendarDays, CircleHelp, Grid2X2, KeyRound, LayoutDashboard, LogOut, Settings } from 'lucide-react'
 
 import { useClub } from '../../api/club'
+import ClubLogo from '../ui/club-logo'
 import Button2 from '../ui/button-2'
 
 const GRUPOS = [
@@ -29,7 +30,12 @@ function AdminSidebar({ pendientes, onLogout }) {
   return (
     <aside className="admin-sidebar">
       <div className="sidebar-brand">
-        <img className="sidebar-mark" src="/favicon-ry.svg" alt="" />
+        <ClubLogo
+          url={club?.logo_url}
+          nombre={club?.club_nombre}
+          className="sidebar-logo"
+          alternativa={<img className="sidebar-mark" src="/favicon-ry.svg" alt="" />}
+        />
         <div className="sidebar-brand-info">
           <span className="sidebar-name">{club?.club_nombre || 'Reservas ya'}</span>
           <span className="sidebar-rol">Panel del club</span>

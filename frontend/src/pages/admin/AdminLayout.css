@@ -225,3 +225,12 @@
     margin-left: auto;
   }
 }
+
+.sidebar-logo {
+  display: block;
+  flex-shrink: 0;
+  height: 32px;
+  width: auto;
+  max-width: 64px;
+  object-fit: contain;
+}

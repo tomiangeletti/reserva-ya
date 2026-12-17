@@ -33,6 +33,9 @@ Lo dejé preparado para no tener que acordarme de estas cosas en cada deploy:
   reservas corre dentro del backend y con más réplicas se duplicaría.
 - Healthchecks: `/api/health` en el backend (también verifica la base) y
   `/healthz` en el servicio web.
+- Los logos se guardan en R2 (el disco de Railway se borra en cada deploy). Si
+  en producción falta esa configuración, la app arranca igual pero subir un
+  logo responde 503.
 
 ## 1. Proyecto y base de datos
 
@@ -124,7 +127,28 @@ Los mails salen de `no-reply@reservas-ya.com.ar` a través de
 DKIM) y pongo la API key en `RESEND_API_KEY` del backend. En producción, sin
 esa variable, pedir el mail de recuperación da error.
 
-## 7. Backups a Cloudflare R2
+## 7. Logos de los clubes en Cloudflare R2
+
+1. En Cloudflare → **R2**: un bucket privado para los archivos, aparte del de
+   backups (por ejemplo `reservasya-media`). No hace falta dominio público:
+   los logos los sirve el backend en `/api/media/...`.
+2. **R2 → Manage API tokens → Create**: permiso *Object Read & Write* solo
+   sobre ese bucket.
+3. En las variables del `backend`:
+
+   ```text
+   STORAGE_BACKEND=s3
+   S3_ENDPOINT_URL=https://<account_id>.r2.cloudflarestorage.com
+   S3_BUCKET=reservasya-media
+   S3_ACCESS_KEY_ID=<access key del token>
+   S3_SECRET_ACCESS_KEY=<secret del token>
+   ```
+
+Para probarlo, subo un logo desde Configuración de un club y me fijo que
+aparezca en la página de reservas. Ojo: el backup de la base no incluye estos
+archivos; si se pierde un logo, el club lo vuelve a subir.
+
+## 8. Backups a Cloudflare R2
 
 1. En Cloudflare → **R2**: un bucket privado (por ejemplo
    `reservasya-backups`). En **Settings → Object lifecycle rules**, una regla

@@ -783,3 +783,17 @@ a.pl-dato-valor {
     transition: none;
   }
 }
+
+.pl-cabecera-club {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pl-logo {
+  display: block;
+  height: 48px;
+  width: auto;
+  max-width: 120px;
+  object-fit: contain;
+}

@@ -45,6 +45,16 @@ class Settings(BaseSettings):
 
     environment: str = "development"
 
+    # Archivos subidos (logos). "local" guarda en MEDIA_DIR (desarrollo);
+    # "s3" usa Cloudflare R2 o cualquier servicio compatible con S3.
+    storage_backend: str = "local"
+    media_dir: str = "media"
+    s3_endpoint_url: str = ""
+    s3_bucket: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_region: str = "auto"
+
     @field_validator("database_url")
     @classmethod
     def usar_driver_psycopg(cls, valor: str) -> str:

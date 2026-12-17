@@ -1,14 +1,18 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import logging
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..logos import TAMANIO_MAXIMO, LogoInvalido, clave_nueva, procesar_logo, url_logo
 from ..models import ConfiguracionClub
 from ..schemas import (
     ConfiguracionClubOut,
     ConfiguracionClubUpdate,
 )
 from ..slots import SinConfiguracionError, get_configuracion
+from ..storage import AlmacenamientoNoConfigurado, get_almacenamiento
 from ..tenant import (
     AdminTenant,
     PublicTenant,
@@ -17,6 +21,7 @@ from ..tenant import (
 )
 
 router = APIRouter(prefix="/config", tags=["config"])
+logger = logging.getLogger(__name__)
 
 # Precio, seña, horario y duración del turno son de cada cancha
 # (ver routers/canchas_admin.py); acá quedan los datos generales del club.
@@ -25,6 +30,7 @@ router = APIRouter(prefix="/config", tags=["config"])
 def _config_out(config: ConfiguracionClub, club) -> ConfiguracionClubOut:
     out = ConfiguracionClubOut.model_validate(config)
     out.club_nombre = club.nombre
+    out.logo_url = url_logo(club.logo_key)
     return out
 
 
@@ -65,3 +71,80 @@ def actualizar_configuracion(
     db.commit()
     db.refresh(config)
     return _config_out(config, tenant.club)
+
+
+# ---------- Logo del club ----------
+
+
+def _config_del_club(db: Session, tenant: AdminTenant) -> ConfiguracionClub:
+    try:
+        return get_configuracion(db, tenant.club.id)
+    except SinConfiguracionError as exc:
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
+
+
+def _almacenamiento():
+    try:
+        return get_almacenamiento()
+    except AlmacenamientoNoConfigurado as exc:
+        logger.error("Almacenamiento no configurado: %s", exc)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="La subida de archivos no está disponible en este momento.",
+        )
+
+
+def _borrar_sin_fallar(almacenamiento, clave: str | None) -> None:
+    """Borra el logo anterior. Si falla, queda un archivo huérfano: no es grave."""
+    if not clave:
+        return
+    try:
+        almacenamiento.borrar(clave)
+    except Exception:
+        logger.exception("No se pudo borrar el logo anterior %s", clave)
+
+
+@router.post("/logo", response_model=ConfiguracionClubOut)
+def subir_logo(
+    archivo: UploadFile = File(...),
+    tenant: AdminTenant = Depends(get_current_admin_tenant),
+    db: Session = Depends(get_db),
+):
+    # Lee hasta un byte más del máximo: alcanza para saber si se pasa.
+    datos = archivo.file.read(TAMANIO_MAXIMO + 1)
+    try:
+        logo = procesar_logo(datos)
+    except LogoInvalido as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    almacenamiento = _almacenamiento()
+    club = tenant.club
+    clave = clave_nueva(club.id)
+    try:
+        almacenamiento.guardar(clave, logo, "image/webp")
+    except Exception:
+        logger.exception("No se pudo guardar el logo del club %s", club.id)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No se pudo guardar el logo. Probá de nuevo en un rato.",
+        )
+
+    anterior = club.logo_key
+    club.logo_key = clave
+    db.commit()
+    _borrar_sin_fallar(almacenamiento, anterior)
+    return _config_out(_config_del_club(db, tenant), club)
+
+
+@router.delete("/logo", response_model=ConfiguracionClubOut)
+def quitar_logo(
+    tenant: AdminTenant = Depends(get_current_admin_tenant),
+    db: Session = Depends(get_db),
+):
+    club = tenant.club
+    anterior = club.logo_key
+    if anterior:
+        club.logo_key = None
+        db.commit()
+        _borrar_sin_fallar(_almacenamiento(), anterior)
+    return _config_out(_config_del_club(db, tenant), club)

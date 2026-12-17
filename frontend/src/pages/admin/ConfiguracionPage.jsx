@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 
 import { apiFetch } from '../../api/client'
+import { useActualizarClub, useClub } from '../../api/club'
+import LogoSection from '../../components/ConfiguracionPage/LogoSection'
 import ClubSettingsForm from '../../components/ConfiguracionPage/ClubSettingsForm'
 import CourtsSection from '../../components/ConfiguracionPage/CourtsSection'
 import FixedTurnsSection from '../../components/ConfiguracionPage/FixedTurnsSection'
@@ -33,6 +35,8 @@ function hayCambios(form, guardado) {
 }
 
 function ConfiguracionPage() {
+  const club = useClub()
+  const actualizarClub = useActualizarClub()
   const [form, setForm] = useState(null)
   const [guardado, setGuardado] = useState(null)
   const [canchas, setCanchas] = useState([])
@@ -63,6 +67,16 @@ function ConfiguracionPage() {
   const horas = canchaTurno ? horasDeGrilla(canchaTurno.hora_apertura, canchaTurno.hora_cierre, duracion) : []
   const finales = horas.map((hora) => sumarMinutos(hora, duracion))
   const cierreEsMedianoche = cierraAMedianoche(canchaTurno?.hora_cierre)
+
+  async function subirLogo(archivo) {
+    const datos = new FormData()
+    datos.append('archivo', archivo)
+    actualizarClub(await apiFetch('/config/logo', { method: 'POST', body: datos }))
+  }
+
+  async function quitarLogo() {
+    actualizarClub(await apiFetch('/config/logo', { method: 'DELETE' }))
+  }
 
   async function guardarCancha(id, body) {
     await apiFetch(id ? `/canchas/${id}` : '/canchas', { method: id ? 'PATCH' : 'POST', body })
@@ -167,6 +181,8 @@ function ConfiguracionPage() {
         <h1 className="cfg-titulo">Configuración</h1>
         <p className="cfg-ayuda">Canchas con sus precios y horarios, datos que ve el jugador al reservar y los turnos fijos del club.</p>
       </header>
+
+      <LogoSection club={club} onSubir={subirLogo} onQuitar={quitarLogo} />
 
       <CourtsSection canchas={canchas} onGuardar={guardarCancha} />
 
