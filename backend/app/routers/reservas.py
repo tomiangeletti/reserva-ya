@@ -72,6 +72,8 @@ def crear_reserva(
         )
 
     ahora = datetime.now(timezone.utc)
+    # Sin seña no hay nada que esperar: la reserva queda confirmada y no vence.
+    sin_senia = cancha.monto_senia <= 0
     reserva = Reserva(
         club_id=tenant.club.id,
         cancha_id=payload.cancha_id,
@@ -81,9 +83,10 @@ def crear_reserva(
         telefono_cliente=payload.telefono_cliente,
         precio_cancha=cancha.precio,
         monto_senia=cancha.monto_senia,
-        estado="PENDIENTE",
+        estado="CONFIRMADA" if sin_senia else "PENDIENTE",
         creado_en=ahora,
-        expira_en=ahora + timedelta(minutes=TIMEOUT_MINUTOS),
+        confirmado_en=ahora if sin_senia else None,
+        expira_en=None if sin_senia else ahora + timedelta(minutes=TIMEOUT_MINUTOS),
     )
     db.add(reserva)
     try:

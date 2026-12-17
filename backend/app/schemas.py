@@ -30,7 +30,8 @@ class CanchaCreate(BaseModel):
     nombre: str = Field(min_length=1, max_length=100)
     deporte: str = Field(min_length=1, max_length=50)
     precio: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
-    monto_senia: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    # 0 = la cancha no pide seña: la reserva queda confirmada al hacerla.
+    monto_senia: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
     duracion_turno: int = Field(ge=30, le=240, multiple_of=5)
     hora_apertura: time
     hora_cierre: time
@@ -40,7 +41,7 @@ class CanchaUpdate(BaseModel):
     nombre: str | None = Field(default=None, min_length=1, max_length=100)
     deporte: str | None = Field(default=None, min_length=1, max_length=50)
     precio: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
-    monto_senia: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
+    monto_senia: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
     duracion_turno: int | None = Field(default=None, ge=30, le=240, multiple_of=5)
     hora_apertura: time | None = None
     hora_cierre: time | None = None

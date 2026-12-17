@@ -223,7 +223,11 @@ function ReservarPage() {
                 <p className="reservar-barra-turno">
                   {turno ? `${formatoDiaLargo(turno.fecha)}, ${turno.cancha_nombre}, ${turno.hora} hs` : 'Elegí un horario'}
                 </p>
-                <p className="reservar-barra-senia">Seña <span className="reservar-mono">{formatoPrecio(configCancha.monto_senia_default)}</span></p>
+                <p className="reservar-barra-senia">
+                  {Number(configCancha.monto_senia_default) > 0
+                    ? <>Seña <span className="reservar-mono">{formatoPrecio(configCancha.monto_senia_default)}</span></>
+                    : 'Sin seña'}
+                </p>
               </div>
               <Button2 className="btn2-primary" disabled={!turno} onClick={continuar}>Continuar</Button2>
             </div>
@@ -240,7 +244,7 @@ function ReservarPage() {
         )}
 
         {paso === 3 && reserva && (
-          <BookingSuccess turno={turno} config={configCancha} formatoDia={formatoDiaLargo} formatoPrecio={formatoPrecio} whatsappUrl={linkWhatsApp()} onRestart={volverInicio} />
+          <BookingSuccess turno={turno} config={configCancha} confirmada={reserva.estado === 'CONFIRMADA'} formatoDia={formatoDiaLargo} formatoPrecio={formatoPrecio} whatsappUrl={linkWhatsApp()} onRestart={volverInicio} />
         )}
       </div>
       <footer className="reservar-footer">

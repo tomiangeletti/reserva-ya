@@ -79,7 +79,7 @@ function CourtForm({ inicial, deportes, nueva, ocupado, error, onSubmit, onCance
         <span className="cfg-label">Seña</span>
         <div className="cfg-campo">
           <span className="cfg-campo-unidad">$</span>
-          <input className="cfg-input cfg-mono" name="monto_senia" type="number" min="1" step="any" value={form.monto_senia} onChange={cambiar} required />
+          <input className="cfg-input cfg-mono" name="monto_senia" type="number" min="0" step="any" value={form.monto_senia} onChange={cambiar} placeholder="0 = sin seña" title="Con 0 la cancha no pide seña y las reservas quedan confirmadas al hacerse." required />
         </div>
       </label>
       <label className="cfg-campo-vertical">

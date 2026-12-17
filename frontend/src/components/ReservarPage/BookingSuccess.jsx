@@ -2,7 +2,18 @@ import Button2 from '../ui/button-2'
 
 import BookingSummary from './BookingSummary'
 
-function BookingSuccess({ turno, config, formatoDia, formatoPrecio, whatsappUrl, onRestart }) {
+function BookingSuccess({ turno, config, confirmada, formatoDia, formatoPrecio, whatsappUrl, onRestart }) {
+  if (confirmada) {
+    return (
+      <section className="reservar-step">
+        <div className="reservar-ok" aria-hidden="true">✓</div>
+        <h2 className="reservar-step-title">Reserva confirmada</h2>
+        <p className="reservar-pendiente">Tu turno quedó <strong>confirmado</strong>. Este turno no requiere seña: te esperamos en {config.direccion}.</p>
+        <BookingSummary turno={turno} config={config} formatoDia={formatoDia} formatoPrecio={formatoPrecio} />
+        <Button2 className="reservar-btn-sec btn2-sec" onClick={onRestart}>Hacer otra reserva</Button2>
+      </section>
+    )
+  }
   return (
     <section className="reservar-step">
       <div className="reservar-ok" aria-hidden="true">✓</div>

@@ -137,7 +137,8 @@ bloqueo puntual. Las canchas se ordenan por deporte y después por nombre de
 forma "natural" (Cancha 2 antes que Cancha 10).
 
 El precio y la seña también son de la cancha. Al crear una reserva los copio a
-la reserva, así que cambiarlos no afecta a las que ya existen. Las columnas de
+la reserva, así que cambiarlos no afecta a las que ya existen. Una cancha con
+seña 0 no pide seña: sus reservas nacen CONFIRMADAS y no vencen. Las columnas de
 precio y horario de `configuracion_club` quedaron sin uso desde la migración
 `e5a7c9b1d3f2`, que las copió a cada cancha; las voy a borrar más adelante.
 
@@ -176,6 +177,8 @@ PENDIENTE ──(el admin confirma la seña)──> CONFIRMADA
     │
     ├──(pasan 30 min)──> EXPIRADA      (scheduler.py lo revisa cada minuto)
     └──(el admin cancela)──> CANCELADA
+
+Si la cancha tiene seña 0, la reserva arranca directamente en CONFIRMADA.
 ```
 
 ### Sesión del admin
