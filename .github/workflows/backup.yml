@@ -1,0 +1,46 @@
+name: Backup de la base
+
+# pg_dump diario de la base de producción (Supabase) a Cloudflare R2.
+# Secrets del repo: BACKUP_DATABASE_URL, R2_ENDPOINT, R2_BUCKET,
+# R2_ACCESS_KEY_ID y R2_SECRET_ACCESS_KEY (ver docs/DEPLOY.md).
+
+on:
+  schedule:
+    - cron: '0 7 * * *' # 07:00 UTC = 04:00 en Argentina
+  workflow_dispatch:
+
+concurrency: backup
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Versión de pg_dump: igual o mayor que la del servidor.
+      PG_MAJOR: '17'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar pg_dump
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}"
+          echo "/usr/lib/postgresql/${PG_MAJOR}/bin" >> "$GITHUB_PATH"
+
+      - name: Dump y subida a R2
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # Solo las tablas de la app: el resto son esquemas internos de Supabase.
+          BACKUP_SCHEMA: public
+        run: sh ops/backup/backup.sh

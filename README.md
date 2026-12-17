@@ -84,8 +84,9 @@ tiene, quedan las iniciales o la marca de Reservas ya.
 - **Backend:** FastAPI, SQLAlchemy 2, Pydantic 2, Alembic, PostgreSQL,
   APScheduler (vencimiento de reservas) y Resend (emails).
 - **Frontend:** React 19, React Router, Vite y lucide-react (íconos).
-- **Infraestructura:** Docker Compose, PostgreSQL 16 y Nginx. En producción,
-  Railway con backups en Cloudflare R2.
+- **Infraestructura:** Docker Compose, PostgreSQL 16 y Nginx en desarrollo. En
+  producción: frontend en Vercel, backend en Render, base en Supabase, logos y
+  backups en Cloudflare R2.
 
 ## Cómo funciona por dentro
 
@@ -162,7 +163,7 @@ la misma interfaz, que elijo con `STORAGE_BACKEND`:
 
 - `local` (por defecto): guarda en `backend/media/`. Para desarrollo y Docker.
 - `s3`: Cloudflare R2 (o cualquier servicio compatible con S3), en un bucket
-  privado. Es el de producción: el disco de Railway se borra en cada deploy,
+  privado. Es el de producción: el disco de Render se borra en cada deploy,
   así que en producción con `local` las subidas responden 503.
 
 Los archivos los sirve el backend en `/api/media/...`, sin depender del club
@@ -225,7 +226,7 @@ manda como `Authorization: Bearer <token>` en cada llamada.
 │   ├── requirements.txt
 │   ├── Dockerfile
 │   ├── entrypoint.sh             # espera la base y corre las migraciones
-│   ├── railway.json              # config del servicio en Railway
+│   ├── railway.json              # config del servicio en Railway (alternativa)
 │   └── .env.production.example   # variables de producción (plantilla)
 ├── frontend/
 │   ├── src/
@@ -251,13 +252,17 @@ manda como `Authorization: Bearer <token>` en cada llamada.
 │   │       └── whatsapp.js       #   links wa.me con mensaje prellenado
 │   ├── package.json
 │   ├── Dockerfile
+│   ├── vercel.json               # deploy en Vercel: rewrite de /api a Render
 │   ├── railway.json
-│   └── nginx/default.conf.template  # sirve el build y pasa /api al backend
+│   └── nginx/default.conf.template  # Docker: sirve el build y pasa /api al backend
 ├── ops/backup/                   # backup diario de Postgres a Cloudflare R2
-├── docs/DEPLOY.md                # cómo está desplegado en Railway
+├── docs/DEPLOY.md                # deploy en Vercel + Render + Supabase
+├── docs/DEPLOY-RAILWAY.md        # alternativa con todo en Railway
+├── render.yaml                   # blueprint del backend en Render
 ├── docker-compose.yml            # PostgreSQL, API y frontend
 ├── .env.example                  # variables para Docker
 ├── .github/workflows/ci.yml      # lint y build del frontend, compilación del backend
+├── .github/workflows/backup.yml  # backup diario de la base a Cloudflare R2
 ├── PLAN.md                       # alcance y decisiones de producto
 ├── SECURITY.md                   # recomendaciones de seguridad
 └── LICENSE
@@ -589,8 +594,8 @@ versión anterior sigue atendiendo, así que las hago compatibles hacia atrás.
 
 ## Ramas y flujo de trabajo
 
-- `main`: lo que está (o va a estar) en producción. Railway despliega cada push
-  a `main`, así que no trabajo directo acá.
+- `main`: lo que está (o va a estar) en producción. Vercel y Render despliegan
+  cada push a `main`, así que no trabajo directo acá.
 - `dev`: integración. Junto acá lo terminado antes de pasarlo a `main`.
 - Ramas de trabajo: salen de `dev` con un nombre descriptivo
   (`feat/panel-interno`, `fix/grilla-domingos`) y vuelven a `dev` por pull
@@ -624,10 +629,15 @@ automatizados.
 
 ## Deploy
 
-La app corre en Railway (web, backend, Postgres y un cron de backups a
-Cloudflare R2) y la landing sigue en Vercel. El paso a paso, cómo restaurar un
-backup y cómo probar las imágenes en local están en
-[docs/DEPLOY.md](docs/DEPLOY.md).
+El frontend va en Vercel, el backend en Render (el único servicio pago, unos
+USD 7 por mes) y la base en Supabase. Los logos y los backups diarios, que
+hace un workflow de GitHub Actions, van a Cloudflare R2. Como la API pasa por
+un rewrite de Vercel, el backend toma el host del club de los headers
+`X-Club-Host` / `X-Forwarded-Host` cuando `TRUST_FORWARDED_HOST=true`.
+
+El paso a paso y cómo restaurar un backup están en
+[docs/DEPLOY.md](docs/DEPLOY.md). La alternativa con todo en Railway está en
+[docs/DEPLOY-RAILWAY.md](docs/DEPLOY-RAILWAY.md).
 
 ## Configuración y seguridad
 
@@ -650,7 +660,7 @@ Hoy está implementado el alcance de la v1 de [PLAN.md](PLAN.md), con
 multi-club y suscripciones, el panel interno de la plataforma, la
 configuración propia de cada cancha, el logo de cada club, el rediseño
 completo del panel y de la página de reservas, y todo lo necesario para
-desplegar en Railway.
+desplegar en Vercel + Render + Supabase (o en Railway).
 
 Lo próximo que tengo pensado:
 

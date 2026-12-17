@@ -47,7 +47,9 @@ export async function apiFetch(
   path,
   { method = 'GET', body, token = getToken(), headers = {} } = {},
 ) {
-  const options = { method, headers: { ...headers } }
+  // Host del club: en producción la API pasa por un proxy (Vercel) y el
+  // backend lo usa para saber de qué club es el pedido.
+  const options = { method, headers: { 'X-Club-Host': window.location.host, ...headers } }
 
   if (token) {
     options.headers.Authorization = `Bearer ${token}`

@@ -45,6 +45,17 @@ class Settings(BaseSettings):
 
     environment: str = "development"
 
+    # Con el frontend en Vercel, la API llega a través de un rewrite y el Host
+    # es el del backend (algo.onrender.com). El host del club viene entonces
+    # en X-Club-Host (lo manda el frontend) o en X-Forwarded-Host (lo agrega
+    # Vercel). Solo se leen si esto está activo.
+    trust_forwarded_host: bool = False
+
+    # Conexiones a la base. El pooler de Supabase free admite pocas: con 5 + 5
+    # queda margen para el backup y para conectarse a mano.
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+
     # Archivos subidos (logos). "local" guarda en MEDIA_DIR (desarrollo);
     # "s3" usa Cloudflare R2 o cualquier servicio compatible con S3.
     storage_backend: str = "local"

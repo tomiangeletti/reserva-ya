@@ -7,6 +7,8 @@
 #   AWS_ACCESS_KEY_ID      access key del token de R2
 #   AWS_SECRET_ACCESS_KEY  secret del token de R2
 #   R2_PREFIX              carpeta dentro del bucket (opcional, por defecto "postgres")
+#   BACKUP_SCHEMA          solo ese esquema (opcional; en Supabase: "public",
+#                          porque el resto son esquemas internos de Supabase)
 #   BACKUP_DRY_RUN=1       genera el dump y no lo sube (para probar)
 # La retención (borrar backups viejos) se configura con una regla de ciclo
 # de vida en el bucket de R2, no acá.
@@ -21,7 +23,11 @@ NOMBRE="reservasya_${FECHA}.dump"
 ARCHIVO="/tmp/${NOMBRE}"
 
 echo "Generando ${NOMBRE}..."
-pg_dump --format=custom --no-owner --no-acl --dbname="$URL" --file="$ARCHIVO"
+if [ -n "${BACKUP_SCHEMA:-}" ]; then
+  pg_dump --format=custom --no-owner --no-acl --schema="$BACKUP_SCHEMA" --dbname="$URL" --file="$ARCHIVO"
+else
+  pg_dump --format=custom --no-owner --no-acl --dbname="$URL" --file="$ARCHIVO"
+fi
 echo "Dump listo: $(du -h "$ARCHIVO" | cut -f1)"
 
 if [ "${BACKUP_DRY_RUN:-0}" = "1" ]; then

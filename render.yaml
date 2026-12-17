@@ -1,0 +1,57 @@
+# Blueprint de Render para el backend (ver docs/DEPLOY.md).
+# Las variables con "sync: false" las pide Render al crear el servicio y
+# después se editan en Environment. Nunca poner valores reales acá.
+services:
+  - type: web
+    name: reservasya-backend
+    runtime: docker
+    # Starter: no se duerme. El plan free se apaga sin tráfico y frenaría el
+    # scheduler que vence las reservas.
+    plan: starter
+    # Misma región que la base (Supabase us-east-1, Virginia del Norte).
+    region: virginia
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    # Una sola instancia: el scheduler corre dentro del backend.
+    numInstances: 1
+    # Solo redespliega si cambia el backend.
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      # La API llega desde Vercel: el host del club viene en headers.
+      - key: TRUST_FORWARDED_HOST
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRE_MINUTES
+        value: "480"
+      # Supabase → Connect → Session pooler (puerto 5432), con ?sslmode=require.
+      - key: DATABASE_URL
+        sync: false
+      - key: TENANT_BASE_DOMAIN
+        value: reservas-ya.com.ar
+      - key: CLUB_URL_TEMPLATE
+        value: https://{subdominio}.reservas-ya.com.ar
+      - key: CLUB_TIMEZONE
+        value: America/Argentina/Buenos_Aires
+      - key: PLATAFORMA_SUBDOMINIO
+        value: panel
+      - key: RESEND_API_KEY
+        sync: false
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_BUCKET
+        value: reservasya-media
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: SEED_DEMO
+        value: "false"

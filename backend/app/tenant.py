@@ -35,8 +35,27 @@ def tenant_not_found() -> HTTPException:
     )
 
 
+# Headers con el host original cuando la API llega por un proxy (Vercel).
+# X-Club-Host primero: lo manda nuestro frontend y no depende del proxy.
+_HEADERS_HOST_ORIGINAL = ("x-club-host", "x-forwarded-host")
+
+
+def _hostname_del_pedido(request: Request) -> str | None:
+    """Host del club que hizo el pedido, sin puerto.
+
+    Que alguien mande estos headers a mano no le da nada: equivale a entrar
+    por el subdominio de ese club, y los tokens se validan contra su club.
+    """
+    if settings.trust_forwarded_host:
+        for header in _HEADERS_HOST_ORIGINAL:
+            valor = request.headers.get(header, "").split(",")[0].strip()
+            if valor:
+                return valor.rsplit(":", 1)[0] if valor.count(":") == 1 else valor
+    return request.url.hostname
+
+
 def get_request_subdomain(request: Request) -> str:
-    hostname = request.url.hostname
+    hostname = _hostname_del_pedido(request)
     if not hostname:
         raise tenant_not_found()
 

@@ -35,7 +35,8 @@ def main() -> None:
     config = uvicorn.Config(
         "app.main:app",
         proxy_headers=True,
-        # Solo se llega al backend a través del nginx del servicio web.
+        # Detrás de un proxy (nginx en Docker/Railway, el de Render en
+        # producción): la IP real del cliente llega en X-Forwarded-For.
         forwarded_allow_ips="*",
     )
     uvicorn.Server(config).run(sockets=[_socket_dual(puerto)])
