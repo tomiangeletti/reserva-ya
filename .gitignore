@@ -55,3 +55,6 @@ reset.json
 
 # ── Archivos subidos en desarrollo (logos) ─────────────────
 backend/media/
+
+# Lista privada de prospectos
+docs/clientes-potenciales-la-plata.md
