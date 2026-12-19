@@ -8,14 +8,13 @@ function SummaryRow({ etiqueta, valor, mono = false, total = false }) {
 }
 
 function BookingSummary({ turno, config, formatoDia, formatoPrecio }) {
-  const total = Number(config.precio_cancha_default) + Number(config.adicional_pelotas)
+  const total = Number(config.precio_cancha_default)
   return (
     <div className="reservar-resumen">
       <SummaryRow etiqueta="Cancha" valor={turno.cancha_nombre} />
       <SummaryRow etiqueta="Día" valor={formatoDia(turno.fecha)} />
       <SummaryRow etiqueta="Horario" valor={`${turno.hora} hs`} mono />
       <SummaryRow etiqueta="Precio" valor={formatoPrecio(config.precio_cancha_default)} mono />
-      <SummaryRow etiqueta="Adicional pelotas" valor={formatoPrecio(config.adicional_pelotas)} mono />
       <SummaryRow etiqueta="Total" valor={formatoPrecio(total)} mono total />
     </div>
   )

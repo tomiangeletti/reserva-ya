@@ -165,7 +165,6 @@ class ConfiguracionClubOut(BaseModel):
 
     direccion: str
     alias_transferencia: str
-    adicional_pelotas: Decimal
     telefono_whatsapp: str
     club_nombre: str = ""
     logo_url: str | None = None
@@ -176,7 +175,6 @@ class ConfiguracionClubUpdate(BaseModel):
     alias_transferencia: str | None = Field(
         default=None, min_length=1, max_length=100
     )
-    adicional_pelotas: Decimal | None = Field(default=None, ge=0)
     telefono_whatsapp: str | None = Field(default=None, max_length=30)
 
 # ---------- Password Reset ----------
