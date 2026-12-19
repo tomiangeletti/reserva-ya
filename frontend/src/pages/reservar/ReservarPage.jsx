@@ -94,7 +94,10 @@ function ReservarPage() {
       })
   }, [disponibilidad, fecha, dias])
 
+  // Si se toca lo que ya está elegido no se vuelve a pedir la disponibilidad
+  // (el efecto no corre), así que no hay que marcar "cargando".
   function seleccionarFecha(nuevaFecha) {
+    if (nuevaFecha === fecha) return
     setFecha(nuevaFecha)
     setTurno(null)
     setError('')
@@ -124,6 +127,7 @@ function ReservarPage() {
   }
 
   function seleccionarCancha(nuevaCancha) {
+    if (nuevaCancha === cancha) return
     setCancha(nuevaCancha)
     setTurno(null)
     setError('')
