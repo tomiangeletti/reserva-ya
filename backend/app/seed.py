@@ -86,7 +86,6 @@ def seed() -> None:
                         alias_transferencia="(completar alias MP)",
                         precio_cancha_default=Decimal("30000.00"),
                         monto_senia_default=Decimal("5000.00"),
-                        adicional_pelotas=Decimal("0.00"),
                         telefono_whatsapp="",
                         hora_apertura=time(9, 0),
                         hora_cierre=time(23, 0),

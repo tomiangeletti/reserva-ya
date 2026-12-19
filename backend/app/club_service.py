@@ -192,7 +192,6 @@ def create_club(
             alias_transferencia=transfer_alias.strip(),
             precio_cancha_default=court_price,
             monto_senia_default=deposit,
-            adicional_pelotas=Decimal("0.00"),
             telefono_whatsapp="",
             hora_apertura=opening_time,
             hora_cierre=closing_time,

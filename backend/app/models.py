@@ -329,6 +329,10 @@ class ConfiguracionClub(Base):
     alias_transferencia: Mapped[str] = mapped_column(String(100))
     precio_cancha_default: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     monto_senia_default: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    # Sin uso: el adicional de pelotas se eliminó del producto. Sigue mapeada
+    # solo porque la columna es NOT NULL sin server_default en la base; el
+    # default de Python la llena al insertar. Se borra junto con las otras
+    # columnas sin uso de esta tabla.
     adicional_pelotas: Mapped[Decimal] = mapped_column(
         Numeric(10, 2), default=Decimal("0.00")
     )

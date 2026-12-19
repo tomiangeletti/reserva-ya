@@ -54,7 +54,7 @@ cuenta, y el club maneja reservas, canchas y turnos desde su panel.
   60), muestro una tabla por grupo.
 - Configuración: el logo del club, las canchas (nombre, deporte, precio, seña,
   horario y duración del turno de cada una; alta y desactivación), los datos
-  del club (dirección, alias, WhatsApp, adicional pelotas) y los turnos fijos.
+  del club (dirección, alias, WhatsApp) y los turnos fijos.
 - Login con "Recordarme" (si se destilda, la sesión se cierra al cerrar el
   navegador), y recuperación y cambio de contraseña por email.
 - Página de ayuda.
@@ -141,7 +141,8 @@ El precio y la seña también son de la cancha. Al crear una reserva los copio a
 la reserva, así que cambiarlos no afecta a las que ya existen. Una cancha con
 seña 0 no pide seña: sus reservas nacen CONFIRMADAS y no vencen. Las columnas de
 precio y horario de `configuracion_club` quedaron sin uso desde la migración
-`e5a7c9b1d3f2`, que las copió a cada cancha; las voy a borrar más adelante.
+`e5a7c9b1d3f2`, que las copió a cada cancha; lo mismo `adicional_pelotas`, que
+se sacó del producto. Las voy a borrar más adelante.
 
 Para no romper nada, el backend rechaza con un 409:
 

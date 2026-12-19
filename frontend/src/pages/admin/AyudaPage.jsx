@@ -68,7 +68,7 @@ function AyudaPage() {
         <Tema icono={Settings} titulo="Precios, horarios y datos del club">
           <p>En <Link to="/admin/config">Configuración</Link> cambiás:</p>
           <ul className="ayu-lista">
-            <li>Precio del turno, seña y adicional de pelotas.</li>
+            <li>Precio del turno y seña.</li>
             <li>Hora de apertura, de cierre y duración del turno. Abajo ves cómo quedan los turnos del día.</li>
             <li>Dirección, alias de transferencia y WhatsApp del club.</li>
           </ul>

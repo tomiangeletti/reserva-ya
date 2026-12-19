@@ -17,7 +17,7 @@ function aFormulario(config) {
   return { ...config }
 }
 
-const CAMPOS = ['adicional_pelotas', 'direccion', 'alias_transferencia', 'telefono_whatsapp']
+const CAMPOS = ['direccion', 'alias_transferencia', 'telefono_whatsapp']
 
 function mismoValor(a, b) {
   const textoA = String(a ?? '')
