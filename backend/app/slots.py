@@ -10,6 +10,7 @@ from .models import (
     BloqueoPuntual,
     Cancha,
     ConfiguracionClub,
+    DiaApertura,
     Reserva,
     TurnoFijo,
 )
@@ -198,6 +199,35 @@ def conflictos_con_nueva_grilla(
 def dia_semana_domingo_inicio(fecha: date) -> int:
     """Convierte fecha a día de semana con 0=domingo."""
     return (fecha.weekday() + 1) % 7
+
+
+# En plural, para mensajes como "El club no abre los domingos". Índice 0=domingo.
+DIAS_PLURAL = ("domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados")
+
+
+def dias_cerrados(db: Session, club_id: UUID) -> set[int]:
+    """Días de la semana (0=domingo) en que el club no abre.
+
+    Un día sin registro en dias_apertura cuenta como abierto.
+    """
+    return set(
+        db.scalars(
+            select(DiaApertura.dia_semana).where(
+                DiaApertura.club_id == club_id,
+                DiaApertura.abierto.is_(False),
+            )
+        ).all()
+    )
+
+
+def dias_abiertos(db: Session, club_id: UUID) -> list[int]:
+    """Días de la semana (0=domingo) en que el club abre, ordenados."""
+    cerrados = dias_cerrados(db, club_id)
+    return [dia for dia in range(7) if dia not in cerrados]
+
+
+def club_abre_el(db: Session, club_id: UUID, fecha: date) -> bool:
+    return dia_semana_domingo_inicio(fecha) not in dias_cerrados(db, club_id)
 
 
 def _turno_slots(hora_inicio: time, hora_fin: time | None, horas: list[time]) -> list[time]:

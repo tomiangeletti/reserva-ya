@@ -29,8 +29,10 @@ from ..slots import (
     ConfiguracionHorariaInvalida,
     SinConfiguracionError,
     _cierre_como_fin,
+    DIAS_PLURAL,
     _turno_slots,
     conflictos_con_nueva_grilla,
+    dias_cerrados,
     grilla_de_dia,
     horas_de_cancha,
     hoy_local,
@@ -307,6 +309,16 @@ def crear_turno_fijo(
         tenant.club.id,
     )
     horas = horas_de_cancha(cancha)
+
+    if payload.dia_semana in dias_cerrados(db, tenant.club.id):
+        dia = DIAS_PLURAL[payload.dia_semana]
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"El club no abre los {dia}. Habilitá ese día en "
+                "\"Días de apertura\" para cargar un turno fijo."
+            ),
+        )
 
     if payload.hora_fin is not None:
         if not hora_fin_valida(

@@ -352,6 +352,48 @@ class ConfiguracionClub(Base):
     )
     duracion_turno: Mapped[int] = mapped_column(Integer, nullable=False, default=90)
 
+
+class DiaApertura(Base):
+    """Si el club abre o no un día de la semana (0=domingo, como TurnoFijo).
+
+    Un día sin fila cuenta como abierto: los clubes que nunca tocaron esta
+    configuración (o creados por una versión anterior) abren todos los días.
+    """
+
+    __tablename__ = "dias_apertura"
+    __table_args__ = (
+        UniqueConstraint("club_id", "dia_semana", name="uq_dia_apertura_club_dia"),
+        CheckConstraint(
+            "dia_semana BETWEEN 0 AND 6", name="ck_dias_apertura_dia_semana"
+        ),
+    )
+
+    club_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("clubs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    dia_semana: Mapped[int] = mapped_column(Integer, nullable=False)
+    abierto: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+
 class Club(Base):
     __tablename__ = "clubs"
 

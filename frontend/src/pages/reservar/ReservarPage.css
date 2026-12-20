@@ -160,6 +160,19 @@
   line-height: 1.2;
 }
 
+/* Día que el club no abre: se ve pero no se puede elegir. */
+.reservar-dia.cerrado .reservar-dia-num {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.reservar-dia-cerrado {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
 /* --- Cancha --- */
 
 .reservar-canchas {

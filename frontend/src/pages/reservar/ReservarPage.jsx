@@ -13,6 +13,7 @@ import DatePicker from '../../components/ReservarPage/DatePicker'
 import DepositInfo from '../../components/ReservarPage/DepositInfo'
 import TimeSlots from '../../components/ReservarPage/TimeSlots'
 import Button2 from '../../components/ui/button-2'
+import { clubAbreEl } from '../../utils/grilla'
 import './ReservarPage.css'
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -41,8 +42,13 @@ function proximosDias(cantidad) {
   })
 }
 
+/** Primer día que abre el club (o hoy, si ninguno de la lista abre). */
+function primerDiaAbierto(dias, diasAbiertos) {
+  return (dias.find((dia) => clubAbreEl(dia.fecha, diasAbiertos)) ?? dias[0]).fecha
+}
+
 function ReservarPage() {
-  const dias = useMemo(() => proximosDias(DIAS_PREVISTOS), [])
+  const proximos = useMemo(() => proximosDias(DIAS_PREVISTOS), [])
   const [config, setConfig] = useState(null)
   const [canchas, setCanchas] = useState([])
   const [fecha, setFecha] = useState('')
@@ -63,7 +69,7 @@ function ReservarPage() {
       .then(([cfg, cs]) => {
         setConfig(cfg)
         setCanchas(cs)
-        setFecha((current) => current || dias[0].fecha)
+        setFecha((current) => current || primerDiaAbierto(proximos, cfg.dias_abiertos))
         setDeporte((current) => current ?? cs[0]?.deporte ?? null)
         setCancha((current) => current ?? cs[0]?.id ?? null)
       })
@@ -71,18 +77,25 @@ function ReservarPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Los días que el club no abre se muestran deshabilitados.
+  const dias = useMemo(
+    () => proximos.map((dia) => ({ ...dia, cerrado: !clubAbreEl(dia.fecha, config?.dias_abiertos) })),
+    [proximos, config],
+  )
+  const fechaCerrada = dias.some((dia) => dia.fecha === fecha && dia.cerrado)
+
   useEffect(() => {
-    if (!fecha || !cancha) return
+    if (!fecha || !cancha || fechaCerrada) return
     let activo = true
     apiFetch(`/disponibilidad?cancha_id=${cancha}&fecha=${fecha}`)
       .then((slots) => { if (activo) setDisponibilidad(slots) })
       .catch((e) => { if (activo) setError(e.message) })
       .finally(() => { if (activo) setLoading(false) })
     return () => { activo = false }
-  }, [fecha, cancha, refreshKey])
+  }, [fecha, cancha, refreshKey, fechaCerrada])
 
   const horarios = useMemo(() => {
-    if (!disponibilidad) return []
+    if (!disponibilidad || fechaCerrada) return []
     const ahora = new Date()
     const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes()
     return disponibilidad
@@ -92,7 +105,7 @@ function ReservarPage() {
         const [hours, minutes] = slot.hora.split(':').map(Number)
         return hours * 60 + minutes > ahoraMin
       })
-  }, [disponibilidad, fecha, dias])
+  }, [disponibilidad, fecha, dias, fechaCerrada])
 
   // Si se toca lo que ya está elegido no se vuelve a pedir la disponibilidad
   // (el efecto no corre), así que no hay que marcar "cargando".
@@ -220,7 +233,7 @@ function ReservarPage() {
                 <span>Horario</span>
                 {canchaElegida && <span className="reservar-mono">{canchaElegida.duracion_turno} min</span>}
               </p>
-              <TimeSlots loading={loading} horarios={horarios} seleccionada={turno?.hora} onSelect={elegirTurno} />
+              <TimeSlots loading={loading && !fechaCerrada} cerrado={fechaCerrada} horarios={horarios} seleccionada={turno?.hora} onSelect={elegirTurno} />
             </div>
             <div className="reservar-barra">
               <div className="reservar-barra-info" aria-live="polite">

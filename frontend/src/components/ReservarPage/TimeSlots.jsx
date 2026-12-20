@@ -1,6 +1,7 @@
 import Button2 from '../ui/button-2'
 
-function TimeSlots({ loading, horarios, seleccionada, onSelect }) {
+function TimeSlots({ loading, cerrado, horarios, seleccionada, onSelect }) {
+  if (cerrado) return <p className="reservar-hint">El club no abre este día. Elegí otra fecha.</p>
   if (loading) {
     return (
       <div className="reservar-horarios" aria-busy="true" aria-label="Cargando horarios">

@@ -37,6 +37,7 @@ cuenta, y el club maneja reservas, canchas y turnos desde su panel.
 
 - El jugador elige fecha, deporte (si el club tiene más de uno), cancha y
   horario. Precio, seña y duración salen de la cancha que eligió.
+- Los días que el club no abre aparecen como "Cerrado" y no se pueden elegir.
 - Reserva con nombre y WhatsApp, sin cuenta.
 - La reserva queda `PENDIENTE` durante 30 minutos hasta que el club confirma la
   seña; si nadie la confirma, vence sola y el horario se libera.
@@ -53,8 +54,9 @@ cuenta, y el club maneja reservas, canchas y turnos desde su panel.
   canchas con horarios distintos (por ejemplo pádel de 90 minutos y fútbol de
   60), muestro una tabla por grupo.
 - Configuración: el logo del club, las canchas (nombre, deporte, precio, seña,
-  horario y duración del turno de cada una; alta y desactivación), los datos
-  del club (dirección, alias, WhatsApp) y los turnos fijos.
+  horario y duración del turno de cada una; alta y desactivación), los días de
+  apertura del club, los datos del club (dirección, alias, WhatsApp) y los
+  turnos fijos.
 - Login con "Recordarme" (si se destilda, la sesión se cierra al cerrar el
   navegador), y recuperación y cambio de contraseña por email.
 - Página de ayuda.
@@ -136,6 +138,16 @@ partir de la apertura, el cierre y la duración del turno **de cada cancha**
 (`PENDIENTE` o `CONFIRMADA`), ni un turno fijo para ese día de la semana, ni un
 bloqueo puntual. Las canchas se ordenan por deporte y después por nombre de
 forma "natural" (Cancha 2 antes que Cancha 10).
+
+**Días de apertura.** Cada club elige qué días de la semana abre (tabla
+`dias_apertura`, un registro por club y día, 0 = domingo como en los turnos
+fijos). Un día sin registro cuenta como abierto, así que un club que nunca lo
+configuró abre todos los días. Un día cerrado no ofrece turnos en
+`/api/disponibilidad` (devuelve una lista vacía) y el backend rechaza con un 400
+las reservas y los turnos fijos nuevos en ese día. Cerrar un día **no** cancela
+ni modifica las reservas, turnos fijos y bloqueos que ya existían: siguen
+apareciendo en la grilla del admin. El club tiene que abrir al menos un día.
+`frontend/src/utils/grilla.js` (`clubAbreEl`) replica la regla.
 
 El precio y la seña también son de la cancha. Al crear una reserva los copio a
 la reserva, así que cambiarlos no afecta a las que ya existen. Una cancha con
@@ -501,7 +513,7 @@ documentación interactiva está en `/docs` (en producción la desactivo).
 | Método | Ruta | Acceso | Para qué |
 |---|---|---|---|
 | GET | `/api/health` | público | healthcheck (verifica la base) |
-| GET | `/api/config` | público | datos del club con `logo_url` (el admin también puede hacer `PATCH`) |
+| GET | `/api/config` | público | datos del club con `logo_url` y `dias_abiertos` (el admin también puede hacer `PATCH`) |
 | GET | `/api/media/clubs/{id}/logo-{token}.webp` | público | logo de un club |
 | GET | `/api/canchas` | público | canchas activas |
 | GET | `/api/disponibilidad` | público | turnos libres de un día |
@@ -512,6 +524,7 @@ documentación interactiva está en `/docs` (en producción la desactivo).
 | GET | `/api/auth/me` | admin | datos del admin logueado |
 | POST | `/api/config/logo` | admin | subir o reemplazar el logo (multipart, campo `archivo`) |
 | DELETE | `/api/config/logo` | admin | quitar el logo |
+| PUT | `/api/config/dias-apertura` | admin | días que abre el club (`{"dias_abiertos": [1, 2, 3, 4, 5, 6]}`, 0 = domingo) |
 | GET | `/api/reservas?filtro=&busqueda=` | admin | listar (`hoy`, `proximas` o `todas`) |
 | GET | `/api/reservas/pendientes/count` | admin | cantidad de pendientes |
 | PATCH | `/api/reservas/{id}/confirmar` | admin | confirmar la seña |

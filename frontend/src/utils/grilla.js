@@ -31,3 +31,14 @@ export function cierraAMedianoche(cierre) {
   const c = horaCorta(cierre)
   return c === '00:00' || c === '23:59'
 }
+
+/**
+ * El club abre ese día, igual que club_abre_el() del backend.
+ * `diasAbiertos` usa 0 = domingo ... 6 = sábado (como Date.getDay()); si no
+ * viene (backend viejo), el club abre todos los días.
+ */
+export function clubAbreEl(fechaISO, diasAbiertos) {
+  if (!Array.isArray(diasAbiertos)) return true
+  const [y, m, d] = fechaISO.split('-').map(Number)
+  return diasAbiertos.includes(new Date(y, m - 1, d).getDay())
+}

@@ -15,7 +15,10 @@ from ..schemas import (
     ReservasPendientesCount,
 )
 from ..slots import (
+    DIAS_PLURAL,
     SinConfiguracionError,
+    club_abre_el,
+    dia_semana_domingo_inicio,
     hoy_local,
     slot_ya_paso,
     slots_del_dia,
@@ -49,6 +52,13 @@ def crear_reserva(
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             detail="No se puede reservar para el pasado.",
+        )
+
+    if not club_abre_el(db, tenant.club.id, payload.fecha):
+        dia = DIAS_PLURAL[dia_semana_domingo_inicio(payload.fecha)]
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail=f"El club no abre los {dia}. Elegí otro día.",
         )
 
     try:

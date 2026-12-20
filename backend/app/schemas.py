@@ -1,5 +1,6 @@
 from datetime import date, datetime, time
 from decimal import Decimal
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -168,6 +169,14 @@ class ConfiguracionClubOut(BaseModel):
     telefono_whatsapp: str
     club_nombre: str = ""
     logo_url: str | None = None
+    # Días de la semana en que abre el club (0=domingo ... 6=sábado).
+    dias_abiertos: list[int] = [0, 1, 2, 3, 4, 5, 6]
+
+
+class DiasAperturaUpdate(BaseModel):
+    # Días de la semana en que abre el club (0=domingo ... 6=sábado). Los que
+    # no están en la lista quedan cerrados.
+    dias_abiertos: list[Annotated[int, Field(ge=0, le=6)]] = Field(max_length=7)
 
 
 class ConfiguracionClubUpdate(BaseModel):

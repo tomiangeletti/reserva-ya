@@ -6,6 +6,7 @@ import LogoSection from '../../components/ConfiguracionPage/LogoSection'
 import ClubSettingsForm from '../../components/ConfiguracionPage/ClubSettingsForm'
 import CourtsSection from '../../components/ConfiguracionPage/CourtsSection'
 import FixedTurnsSection from '../../components/ConfiguracionPage/FixedTurnsSection'
+import OpeningDaysSection from '../../components/ConfiguracionPage/OpeningDaysSection'
 import Button2 from '../../components/ui/button-2'
 import { sumarMinutos } from '../../components/CanchasPage/utils'
 import { cierraAMedianoche, horasDeGrilla } from '../../utils/grilla'
@@ -16,6 +17,8 @@ const TURNO_INICIAL = { cancha_id: '', dia_semana: 1, hora_desde: '', hora_hasta
 function aFormulario(config) {
   return { ...config }
 }
+
+const TODOS_LOS_DIAS = [0, 1, 2, 3, 4, 5, 6]
 
 const CAMPOS = ['direccion', 'alias_transferencia', 'telefono_whatsapp']
 
@@ -46,12 +49,19 @@ function ConfiguracionPage() {
   const [saved, setSaved] = useState(false)
   const [showTurno, setShowTurno] = useState(false)
   const [turnoForm, setTurnoForm] = useState(TURNO_INICIAL)
+  const [dias, setDias] = useState(TODOS_LOS_DIAS)
+  const [diasGuardados, setDiasGuardados] = useState(TODOS_LOS_DIAS)
+  const [guardandoDias, setGuardandoDias] = useState(false)
+  const [errorDias, setErrorDias] = useState('')
+  const [diasOk, setDiasOk] = useState(false)
 
   useEffect(() => {
     Promise.all([apiFetch('/config'), apiFetch('/canchas/todas'), apiFetch('/turnos-fijos')])
       .then(([config, canchasData, turnosData]) => {
         setForm(aFormulario(config))
         setGuardado(aFormulario(config))
+        setDias(config.dias_abiertos ?? TODOS_LOS_DIAS)
+        setDiasGuardados(config.dias_abiertos ?? TODOS_LOS_DIAS)
         setCanchas(canchasData)
         setTurnos(turnosData)
         const primera = canchasData.find((c) => c.activo)
@@ -109,6 +119,34 @@ function ConfiguracionPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  function alternarDia(dia) {
+    setDias((actuales) => (actuales.includes(dia) ? actuales.filter((d) => d !== dia) : [...actuales, dia].sort((a, b) => a - b)))
+    setDiasOk(false)
+    setErrorDias('')
+  }
+
+  async function guardarDias() {
+    setGuardandoDias(true)
+    setErrorDias('')
+    setDiasOk(false)
+    try {
+      const updated = await apiFetch('/config/dias-apertura', { method: 'PUT', body: { dias_abiertos: dias } })
+      setDias(updated.dias_abiertos)
+      setDiasGuardados(updated.dias_abiertos)
+      actualizarClub(updated)
+      setDiasOk(true)
+    } catch (err) {
+      setErrorDias(err.message)
+    } finally {
+      setGuardandoDias(false)
+    }
+  }
+
+  function descartarDias() {
+    setDias(diasGuardados)
+    setErrorDias('')
   }
 
   function handleTurnoChange(changes) {
@@ -179,12 +217,23 @@ function ConfiguracionPage() {
     <div className="cfg">
       <header className="cfg-cabecera">
         <h1 className="cfg-titulo">Configuración</h1>
-        <p className="cfg-ayuda">Canchas con sus precios y horarios, datos que ve el jugador al reservar y los turnos fijos del club.</p>
+        <p className="cfg-ayuda">Canchas con sus precios y horarios, días de apertura, datos que ve el jugador al reservar y los turnos fijos del club.</p>
       </header>
 
       <LogoSection club={club} onSubir={subirLogo} onQuitar={quitarLogo} />
 
       <CourtsSection canchas={canchas} onGuardar={guardarCancha} />
+
+      <OpeningDaysSection
+        abiertos={dias}
+        guardados={diasGuardados}
+        guardando={guardandoDias}
+        error={errorDias}
+        guardado={diasOk}
+        onToggle={alternarDia}
+        onGuardar={guardarDias}
+        onDescartar={descartarDias}
+      />
 
       <form className="cfg-form" onSubmit={handleSubmit}>
         <ClubSettingsForm form={form} onChange={handleChange} />
