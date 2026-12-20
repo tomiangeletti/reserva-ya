@@ -11,6 +11,7 @@ import CourtPicker from '../../components/ReservarPage/CourtPicker'
 import SportPicker from '../../components/ReservarPage/SportPicker'
 import DatePicker from '../../components/ReservarPage/DatePicker'
 import DepositInfo from '../../components/ReservarPage/DepositInfo'
+import FotosCarrusel from '../../components/ReservarPage/FotosCarrusel'
 import TimeSlots from '../../components/ReservarPage/TimeSlots'
 import Button2 from '../../components/ui/button-2'
 import { clubAbreEl } from '../../utils/grilla'
@@ -205,6 +206,8 @@ function ReservarPage() {
     <main className="reservar-page">
       <div className="reservar-wrap">
         <BookingHeader paso={paso} />
+        {/* Solo en el paso 1: en los demás no hace falta y distrae del formulario. */}
+        {paso === 1 && <FotosCarrusel fotos={config.fotos} nombreClub={config.club_nombre || 'el club'} />}
         <BookingProgress paso={paso} />
 
         {paso === 1 && (

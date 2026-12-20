@@ -23,6 +23,7 @@ from ..models import (
     Club,
     ClubSuscripcion,
     ConfiguracionClub,
+    FotoClub,
     PlataformaAccion,
     PlataformaUsuario,
     Reserva,
@@ -406,7 +407,8 @@ def eliminar_club(
 
     Para confirmar hay que mandar el subdominio exacto del club. La base borra
     en cascada suscripción, admin, canchas, configuración, reservas, turnos
-    fijos, bloqueos e historial; el logo se borra del almacenamiento aparte.
+    fijos, bloqueos, fotos e historial; el logo y los archivos de las fotos se
+    borran del almacenamiento aparte.
     """
     club, _ = _get_club(db, club_id)
     if payload.confirmacion.strip().lower() != club.subdominio:
@@ -416,6 +418,7 @@ def eliminar_club(
         )
 
     subdominio, logo = club.subdominio, club.logo_key
+    fotos = list(db.scalars(select(FotoClub.clave).where(FotoClub.club_id == club.id)))
     reservas = db.scalar(
         select(func.count()).select_from(Reserva).where(Reserva.club_id == club.id)
     ) or 0
@@ -433,4 +436,9 @@ def eliminar_club(
             get_almacenamiento().borrar(logo)
         except Exception:
             logger.exception("No se pudo borrar el logo %s del club eliminado", logo)
+    for clave in fotos:
+        try:
+            get_almacenamiento().borrar(clave)
+        except Exception:
+            logger.exception("No se pudo borrar la foto %s del club eliminado", clave)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

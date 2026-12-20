@@ -20,6 +20,10 @@
   --danger-bg: rgba(255, 93, 93, 0.1);
   --danger-border: rgba(255, 93, 93, 0.35);
 
+  /* Controles sobre fotos (carrusel de /reservar, portada en el panel) */
+  --overlay-bg: rgba(15, 18, 20, 0.62);
+  --overlay-punto: rgba(238, 242, 245, 0.45);
+
   --shadow-lg:
     0 20px 45px -12px rgba(0, 0, 0, 0.55),
     0 4px 12px -4px rgba(0, 0, 0, 0.35);

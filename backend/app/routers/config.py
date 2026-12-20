@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..fotos import fotos_del_club, url_foto
 from ..logos import TAMANIO_MAXIMO, LogoInvalido, clave_nueva, procesar_logo, url_logo
 from ..models import ConfiguracionClub, DiaApertura
 from ..schemas import (
@@ -34,6 +35,7 @@ def _config_out(db: Session, config: ConfiguracionClub, club) -> ConfiguracionCl
     out.club_nombre = club.nombre
     out.logo_url = url_logo(club.logo_key)
     out.dias_abiertos = dias_abiertos(db, club.id)
+    out.fotos = [url_foto(foto.clave) for foto in fotos_del_club(db, club.id)]
     return out
 
 

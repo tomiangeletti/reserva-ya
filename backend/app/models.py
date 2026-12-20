@@ -434,6 +434,50 @@ class Club(Base):
 )
 
 
+class FotoClub(Base):
+    """Foto del club que se muestra en /reservar (hasta 5; la de orden 0 es la portada).
+
+    El tope de 5 lo garantiza la base: `orden` va de 0 a 4 y es único por club.
+    El único es diferido para poder reordenar en una sola transacción.
+    """
+
+    __tablename__ = "fotos_club"
+    __table_args__ = (
+        # 5 = fotos.MAXIMO_FOTOS. Si cambia el tope, hace falta una migración.
+        CheckConstraint("orden >= 0 AND orden < 5", name="ck_fotos_club_orden"),
+        UniqueConstraint(
+            "club_id",
+            "orden",
+            name="uq_fotos_club_club_orden",
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    club_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("clubs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    # Clave del archivo en el almacenamiento (ver storage.py).
+    clave: Mapped[str] = mapped_column(String(200), nullable=False)
+    orden: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+
 class ClubSuscripcion(Base):
     __tablename__ = "club_suscripciones"
     __table_args__ = (

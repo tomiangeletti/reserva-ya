@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { apiFetch } from '../../api/client'
 import { useActualizarClub, useClub } from '../../api/club'
 import LogoSection from '../../components/ConfiguracionPage/LogoSection'
+import FotosSection from '../../components/ConfiguracionPage/FotosSection'
 import ClubSettingsForm from '../../components/ConfiguracionPage/ClubSettingsForm'
 import CourtsSection from '../../components/ConfiguracionPage/CourtsSection'
 import FixedTurnsSection from '../../components/ConfiguracionPage/FixedTurnsSection'
@@ -54,6 +55,8 @@ function ConfiguracionPage() {
   const [guardandoDias, setGuardandoDias] = useState(false)
   const [errorDias, setErrorDias] = useState('')
   const [diasOk, setDiasOk] = useState(false)
+  const [fotos, setFotos] = useState(null)
+  const [errorFotos, setErrorFotos] = useState('')
 
   useEffect(() => {
     Promise.all([apiFetch('/config'), apiFetch('/canchas/todas'), apiFetch('/turnos-fijos')])
@@ -69,6 +72,10 @@ function ConfiguracionPage() {
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false))
+    // Las fotos van aparte: si fallan, el resto de la configuración se puede usar igual.
+    apiFetch('/config/fotos')
+      .then(setFotos)
+      .catch((err) => setErrorFotos(err.message))
   }, [])
 
   // Los horarios del formulario de turno fijo son los de la cancha elegida.
@@ -86,6 +93,25 @@ function ConfiguracionPage() {
 
   async function quitarLogo() {
     actualizarClub(await apiFetch('/config/logo', { method: 'DELETE' }))
+  }
+
+  async function subirFoto(archivo) {
+    const datos = new FormData()
+    datos.append('archivo', archivo)
+    setFotos(await apiFetch('/config/fotos', { method: 'POST', body: datos }))
+  }
+
+  async function borrarFoto(id) {
+    setFotos(await apiFetch(`/config/fotos/${id}`, { method: 'DELETE' }))
+  }
+
+  // Intercambia la foto con su vecina (delta -1: izquierda, 1: derecha).
+  async function moverFoto(index, delta) {
+    const ids = fotos.map((foto) => foto.id)
+    const destino = index + delta
+    if (destino < 0 || destino >= ids.length) return
+    ;[ids[index], ids[destino]] = [ids[destino], ids[index]]
+    setFotos(await apiFetch('/config/fotos/orden', { method: 'PUT', body: { ids } }))
   }
 
   async function guardarCancha(id, body) {
@@ -221,6 +247,15 @@ function ConfiguracionPage() {
       </header>
 
       <LogoSection club={club} onSubir={subirLogo} onQuitar={quitarLogo} />
+
+      <FotosSection
+        fotos={fotos}
+        errorCarga={errorFotos}
+        nombreClub={club?.club_nombre}
+        onSubir={subirFoto}
+        onBorrar={borrarFoto}
+        onMover={moverFoto}
+      />
 
       <CourtsSection canchas={canchas} onGuardar={guardarCancha} />
 

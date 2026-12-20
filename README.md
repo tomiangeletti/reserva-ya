@@ -53,10 +53,10 @@ cuenta, y el club maneja reservas, canchas y turnos desde su panel.
 - Canchas: grilla por día con su propio calendario y bloqueos puntuales. Si hay
   canchas con horarios distintos (por ejemplo pádel de 90 minutos y fútbol de
   60), muestro una tabla por grupo.
-- Configuración: el logo del club, las canchas (nombre, deporte, precio, seña,
-  horario y duración del turno de cada una; alta y desactivación), los días de
-  apertura del club, los datos del club (dirección, alias, WhatsApp) y los
-  turnos fijos.
+- Configuración: el logo y hasta 5 fotos del club, las canchas (nombre,
+  deporte, precio, seña, horario y duración del turno de cada una; alta y
+  desactivación), los días de apertura del club, los datos del club
+  (dirección, alias, WhatsApp) y los turnos fijos.
 - Login con "Recordarme" (si se destilda, la sesión se cierra al cerrar el
   navegador), y recuperación y cambio de contraseña por email.
 - Página de ayuda.
@@ -64,6 +64,11 @@ cuenta, y el club maneja reservas, canchas y turnos desde su panel.
 **Logo de cada club:** se muestra en la página de reservas, en el login y en
 el sidebar del panel, y en la ficha del club en el panel interno. Si el club no
 tiene, quedan las iniciales o la marca de Reservas ya.
+
+**Fotos de cada club:** hasta 5, que el admin sube, borra y ordena en
+Configuración (la primera es la portada). En la página de reservas aparecen en
+un carrusel compacto arriba del paso 1, con flechas y puntitos como Instagram
+web y swipe en el celular. Sin fotos no se muestra nada.
 
 **Panel interno de la plataforma** (`panel.<dominio>`, solo para mí)
 
@@ -184,6 +189,18 @@ del subdominio (el panel interno también los muestra). Cada logo nuevo tiene un
 nombre único, así que se cachean para siempre; al reemplazarlo o quitarlo,
 borro el anterior.
 
+Las fotos del club siguen el mismo camino con
+[backend/app/fotos.py](backend/app/fotos.py): JPG, PNG o WebP de hasta 5 MB,
+enderezadas según el EXIF, achicadas a 1600 px de lado como máximo y
+reconvertidas a WebP (sin metadata). Se guardan en
+`clubs/{club_id}/foto-{token}.webp` y la tabla `fotos_club` anota la clave y
+el `orden` (0 = portada). El tope de 5 por club lo garantiza la base: `orden`
+va de 0 a 4 (`ck_fotos_club_orden`) y es único por club
+(`uq_fotos_club_club_orden`, diferido para poder reordenar en una transacción).
+Además, subir, borrar y reordenar bloquean la fila del club
+(`SELECT ... FOR UPDATE`) antes de contar, así dos subidas a la vez no pasan
+el tope. Al borrar una foto o el club, se borran también sus archivos.
+
 ### Estados de una reserva
 
 ```text
@@ -216,7 +233,8 @@ manda como `Authorization: Bearer <token>` en cada llamada.
 │   │   │   ├── canchas_admin.py  #   ABM de canchas, grilla, turnos fijos, bloqueos
 │   │   │   ├── config.py         #   datos del club
 │   │   │   ├── disponibilidad.py #   turnos libres (público)
-│   │   │   ├── media.py          #   sirve los logos guardados
+│   │   │   ├── fotos.py          #   fotos del club (subir, borrar, ordenar)
+│   │   │   ├── media.py          #   sirve los logos y fotos guardados
 │   │   │   └── reservas.py       #   crear, listar, confirmar, cancelar
 │   │   ├── commands/             # gestión de clubes y usuarios del panel por consola
 │   │   ├── main.py               # app FastAPI, routers, scheduler y /api/health
@@ -229,6 +247,7 @@ manda como `Authorization: Bearer <token>` en cada llamada.
 │   │   ├── security.py           # JWT, bcrypt y tokens de recuperación
 │   │   ├── email_utils.py        # envío de emails
 │   │   ├── logos.py              # validación y procesamiento de logos
+│   │   ├── fotos.py              # validación y procesamiento de fotos del club
 │   │   ├── storage.py            # almacenamiento de archivos (disco o R2)
 │   │   ├── slots.py              # disponibilidad y grilla de turnos
 │   │   ├── scheduler.py          # vencimiento automático de reservas
@@ -513,8 +532,9 @@ documentación interactiva está en `/docs` (en producción la desactivo).
 | Método | Ruta | Acceso | Para qué |
 |---|---|---|---|
 | GET | `/api/health` | público | healthcheck (verifica la base) |
-| GET | `/api/config` | público | datos del club con `logo_url` y `dias_abiertos` (el admin también puede hacer `PATCH`) |
+| GET | `/api/config` | público | datos del club con `logo_url`, `dias_abiertos` y `fotos` (URLs ordenadas) (el admin también puede hacer `PATCH`) |
 | GET | `/api/media/clubs/{id}/logo-{token}.webp` | público | logo de un club |
+| GET | `/api/media/clubs/{id}/foto-{token}.webp` | público | foto de un club |
 | GET | `/api/canchas` | público | canchas activas |
 | GET | `/api/disponibilidad` | público | turnos libres de un día |
 | POST | `/api/reservas` | público | crear una reserva pendiente |
@@ -525,6 +545,10 @@ documentación interactiva está en `/docs` (en producción la desactivo).
 | POST | `/api/config/logo` | admin | subir o reemplazar el logo (multipart, campo `archivo`) |
 | DELETE | `/api/config/logo` | admin | quitar el logo |
 | PUT | `/api/config/dias-apertura` | admin | días que abre el club (`{"dias_abiertos": [1, 2, 3, 4, 5, 6]}`, 0 = domingo) |
+| GET | `/api/config/fotos` | admin | fotos del club (`id`, `url`, `orden`) |
+| POST | `/api/config/fotos` | admin | subir una foto (multipart, campo `archivo`; máximo 5 por club) |
+| PUT | `/api/config/fotos/orden` | admin | reordenar: `{ "ids": [...] }` con todas las fotos del club |
+| DELETE | `/api/config/fotos/{id}` | admin | borrar una foto (y su archivo) |
 | GET | `/api/reservas?filtro=&busqueda=` | admin | listar (`hoy`, `proximas` o `todas`) |
 | GET | `/api/reservas/pendientes/count` | admin | cantidad de pendientes |
 | PATCH | `/api/reservas/{id}/confirmar` | admin | confirmar la seña |

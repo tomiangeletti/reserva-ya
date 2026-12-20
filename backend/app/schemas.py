@@ -171,12 +171,26 @@ class ConfiguracionClubOut(BaseModel):
     logo_url: str | None = None
     # Días de la semana en que abre el club (0=domingo ... 6=sábado).
     dias_abiertos: list[int] = [0, 1, 2, 3, 4, 5, 6]
+    # URLs de las fotos del club en orden (la primera es la portada).
+    fotos: list[str] = []
 
 
 class DiasAperturaUpdate(BaseModel):
     # Días de la semana en que abre el club (0=domingo ... 6=sábado). Los que
     # no están en la lista quedan cerrados.
     dias_abiertos: list[Annotated[int, Field(ge=0, le=6)]] = Field(max_length=7)
+
+
+class FotoClubOut(BaseModel):
+    id: UUID
+    url: str
+    orden: int
+
+
+class FotosClubOrden(BaseModel):
+    """Ids de todas las fotos del club, en el orden nuevo."""
+
+    ids: list[UUID] = Field(max_length=5)
 
 
 class ConfiguracionClubUpdate(BaseModel):

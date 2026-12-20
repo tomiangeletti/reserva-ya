@@ -1,8 +1,8 @@
-"""Sirve los archivos subidos (logos) desde el almacenamiento.
+"""Sirve los archivos subidos (logos y fotos) desde el almacenamiento.
 
-El bucket de R2 es privado: los logos pasan por acá. No depende del club del
+El bucket de R2 es privado: los archivos pasan por acá. No depende del club del
 subdominio, así el panel interno también puede mostrarlos. Solo se aceptan
-claves con la forma exacta que genera logos.clave_nueva().
+claves con la forma exacta que generan logos.clave_nueva() y fotos.clave_nueva().
 """
 
 import logging
@@ -15,7 +15,7 @@ from ..storage import CACHE_CONTROL, AlmacenamientoNoConfigurado, get_almacenami
 router = APIRouter(prefix="/media", tags=["media"])
 logger = logging.getLogger(__name__)
 
-CLAVE_VALIDA = re.compile(r"clubs/[0-9a-f-]{36}/logo-[0-9a-f]{16}\.webp")
+CLAVE_VALIDA = re.compile(r"clubs/[0-9a-f-]{36}/(?:logo|foto)-[0-9a-f]{16}\.webp")
 
 
 def _no_encontrado() -> HTTPException:

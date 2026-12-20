@@ -695,4 +695,110 @@
   .cfg-dia {
     transition: none;
   }
+
+/* --- Fotos del club --- */
+
+.cfg-panel-fotos {
+  margin-bottom: 20px;
+}
+
+.cfg-fotos-contador {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.cfg-fotos {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 16px 18px;
+  list-style: none;
+}
+
+.cfg-foto {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cfg-foto-vista {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.cfg-foto-vista img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cfg-foto-portada {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--overlay-bg);
+  color: var(--text-h);
+  font-size: 11px;
+}
+
+.cfg-foto-acciones {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cfg .cfg-foto-btn {
+  min-height: 30px;
+  padding: 0 8px;
+}
+
+.cfg-foto-borrar {
+  margin-left: auto;
+}
+
+.cfg-fotos-vacio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: calc(100% - 36px);
+  margin: 16px 18px;
+  padding: 28px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.cfg-fotos-vacio:hover:not(:disabled) {
+  border-color: var(--text-muted);
+  color: var(--text-h);
+}
+
+.cfg-fotos-cargando {
+  height: 120px;
+  margin: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  animation: cfg-pulso 1.2s ease-in-out infinite;
+}
+
+.cfg-fotos-error {
+  margin: 0 18px 16px;
 }
