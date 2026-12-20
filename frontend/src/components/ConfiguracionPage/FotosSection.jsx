@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ImagePlus, Trash2 } from 'lucide-react'
 import Button2 from '../ui/button-2'
 
 const MAXIMO_FOTOS = 5
-const TAMANIO_MAXIMO = 5 * 1024 * 1024
+const TAMANIO_MAXIMO = 10 * 1024 * 1024
 const TIPOS = ['image/jpeg', 'image/png', 'image/webp']
 
 /**
@@ -47,7 +47,7 @@ function FotosSection({ fotos, errorCarga, nombreClub, onSubir, onBorrar, onMove
       return
     }
     if (archivos.some((archivo) => archivo.size > TAMANIO_MAXIMO)) {
-      setError('Cada foto puede pesar hasta 5 MB.')
+      setError('Cada foto puede pesar hasta 10 MB.')
       return
     }
     const lugares = MAXIMO_FOTOS - cantidad
@@ -70,7 +70,7 @@ function FotosSection({ fotos, errorCarga, nombreClub, onSubir, onBorrar, onMove
           </h2>
           <p className="cfg-panel-descripcion">
             Aparecen arriba de los horarios en la página de reservas. La primera es la portada; ordenalas con las flechas.
-            JPG, PNG o WebP de hasta 5 MB.
+            JPG, PNG o WebP de hasta 10 MB.
           </p>
         </div>
         <input ref={input} type="file" accept={TIPOS.join(',')} multiple onChange={elegir} hidden />

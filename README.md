@@ -190,7 +190,7 @@ nombre único, así que se cachean para siempre; al reemplazarlo o quitarlo,
 borro el anterior.
 
 Las fotos del club siguen el mismo camino con
-[backend/app/fotos.py](backend/app/fotos.py): JPG, PNG o WebP de hasta 5 MB,
+[backend/app/fotos.py](backend/app/fotos.py): JPG, PNG o WebP de hasta 10 MB,
 enderezadas según el EXIF, achicadas a 1600 px de lado como máximo y
 reconvertidas a WebP (sin metadata). Se guardan en
 `clubs/{club_id}/foto-{token}.webp` y la tabla `fotos_club` anota la clave y

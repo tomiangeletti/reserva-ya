@@ -20,10 +20,12 @@ from .models import FotoClub
 # Tope de fotos por club. La base lo garantiza con ck_fotos_club_orden (orden < 5):
 # si cambia, hace falta una migración.
 MAXIMO_FOTOS = 5
-TAMANIO_MAXIMO = 5 * 1024 * 1024  # 5 MB: las fotos de celular suelen pasar los 2 MB
+TAMANIO_MAXIMO = 10 * 1024 * 1024  # 10 MB: una foto de celular en alta calidad pesa de 3 a 7 MB
 LADO_MAXIMO = 1600
 LADO_MINIMO = 200
-FORMATOS_ACEPTADOS = {"PNG", "JPEG", "WEBP"}
+# MPO es el JPG que guardan algunos celulares en modo retrato (varias imágenes en un
+# archivo); Pillow usa la primera.
+FORMATOS_ACEPTADOS = {"PNG", "JPEG", "MPO", "WEBP"}
 
 
 class FotoInvalida(ValueError):
@@ -35,7 +37,7 @@ def procesar_foto(datos: bytes) -> bytes:
     if not datos:
         raise FotoInvalida("El archivo está vacío.")
     if len(datos) > TAMANIO_MAXIMO:
-        raise FotoInvalida("Cada foto puede pesar hasta 5 MB.")
+        raise FotoInvalida("Cada foto puede pesar hasta 10 MB.")
 
     try:
         with Image.open(BytesIO(datos)) as original:
