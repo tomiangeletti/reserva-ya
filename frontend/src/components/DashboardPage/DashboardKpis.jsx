@@ -18,10 +18,11 @@ function Kpi({ etiqueta, children, detalle }) {
 function DashboardKpis({ grilla, pendientes, totalPendientes, ahora }) {
   const sinGrilla = grilla === null
   const slots = (grilla ?? []).flatMap((cancha) =>
-    cancha.slots.map((slot) => ({ ...slot, cancha: cancha.cancha_nombre, precio: Number(cancha.precio) })))
+    // Cada turno trae su precio (precio dinámico); si no viene, el de la cancha.
+    cancha.slots.map((slot) => ({ ...slot, cancha: cancha.cancha_nombre, precio: Number(slot.precio ?? cancha.precio) })))
   const ocupados = slots.filter((slot) => slot.estado !== 'libre')
-  // Cada cancha tiene su precio: el ingreso es la suma de los turnos ocupados.
-  const ingreso = ocupados.reduce((total, slot) => total + slot.precio, 0)
+  // El ingreso es la suma del precio de los turnos ocupados.
+  const ingreso = ocupados.reduce((total, slot) => total + (Number.isFinite(slot.precio) ? slot.precio : 0), 0)
   const porcentaje = slots.length ? Math.round((ocupados.length / slots.length) * 100) : 0
 
   const minutoActual = minutosDelDia(ahora)

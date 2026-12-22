@@ -1,4 +1,5 @@
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -127,6 +128,37 @@ def hora_fin_valida(
 def horas_de_cancha(cancha: Cancha) -> list[time]:
     """Grilla de horas de inicio de turno de una cancha."""
     return generar_horas(cancha.hora_apertura, cancha.hora_cierre, cancha.duracion_turno)
+
+
+def _minutos_desde_apertura(apertura: time, hora: time) -> int:
+    """Posición de una hora en la grilla: minutos desde la apertura.
+
+    Un turno pasada la medianoche (cierre 02:00, por ejemplo) queda después
+    que cualquier hora de la tarde, igual que en la grilla.
+    """
+    minutos = (hora.hour * 60 + hora.minute) - (apertura.hour * 60 + apertura.minute)
+    return minutos % (24 * 60)
+
+
+def tiene_precio_dinamico(cancha: Cancha) -> bool:
+    return cancha.precio_desde_hora is not None and cancha.precio_diferencial is not None
+
+
+def precio_del_turno(cancha: Cancha, hora_inicio: time) -> Decimal:
+    """Precio de un turno según su hora de inicio.
+
+    Única regla del precio dinámico: si el turno arranca en la hora "a partir
+    de" o después (en el orden de la grilla), cobra el precio diferencial; si
+    no, el precio normal de la cancha. La seña no cambia.
+    """
+    if not tiene_precio_dinamico(cancha):
+        return cancha.precio
+    apertura = cancha.hora_apertura
+    if _minutos_desde_apertura(apertura, hora_inicio) >= _minutos_desde_apertura(
+        apertura, cancha.precio_desde_hora
+    ):
+        return cancha.precio_diferencial
+    return cancha.precio
 
 
 def orden_canchas():
@@ -325,6 +357,9 @@ def slots_del_dia(
                     "motivo": None,
                     "nombre": turno.nombre,
                 }
+
+    for hora, info in slots.items():
+        info["precio"] = precio_del_turno(cancha, hora)
 
     return slots
 

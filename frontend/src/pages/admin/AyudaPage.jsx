@@ -69,6 +69,7 @@ function AyudaPage() {
           <p>En <Link to="/admin/config">Configuración</Link> cambiás:</p>
           <ul className="ayu-lista">
             <li>Precio del turno y seña.</li>
+            <li>Precio dinámico: habilitalo en la cancha para cobrar otro precio a partir de un horario (por ejemplo, desde las 18:00). Cada turno cobra según su hora de inicio y la seña no cambia.</li>
             <li>Hora de apertura, de cierre y duración del turno. Abajo ves cómo quedan los turnos del día.</li>
             <li>Dirección, alias de transferencia y WhatsApp del club.</li>
           </ul>

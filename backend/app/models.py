@@ -80,6 +80,12 @@ class Cancha(Base):
     deporte: Mapped[str] = mapped_column(String(50), nullable=False, default="Pádel")
     precio: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     monto_senia: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    # Precio dinámico: desde precio_desde_hora (inclusive) los turnos cobran
+    # precio_diferencial. Habilitado = las dos con valor; si no, precio único.
+    precio_desde_hora: Mapped[time | None] = mapped_column(Time, nullable=True)
+    precio_diferencial: Mapped[Decimal | None] = mapped_column(
+        Numeric(10, 2), nullable=True
+    )
     duracion_turno: Mapped[int] = mapped_column(Integer, nullable=False, default=90)
     hora_apertura: Mapped[time] = mapped_column(Time, nullable=False)
     hora_cierre: Mapped[time] = mapped_column(Time, nullable=False)

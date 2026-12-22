@@ -488,6 +488,33 @@
   color: var(--text-muted);
 }
 
+/* Precio dinámico: interruptor y, si está habilitado, hora y precio. */
+.cfg-cancha-dinamico {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  grid-column: 1 / -1;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.cfg-cancha-dinamico .switch {
+  align-self: flex-start;
+}
+
+.cfg-cancha-dinamico-campos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cfg-cancha-dinamico-ayuda {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .cfg-cancha-acciones {
   display: flex;
   justify-content: flex-end;

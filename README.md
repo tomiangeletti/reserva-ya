@@ -54,8 +54,8 @@ cuenta, y el club maneja reservas, canchas y turnos desde su panel.
   canchas con horarios distintos (por ejemplo pádel de 90 minutos y fútbol de
   60), muestro una tabla por grupo.
 - Configuración: el logo y hasta 5 fotos del club, las canchas (nombre,
-  deporte, precio, seña, horario y duración del turno de cada una; alta y
-  desactivación), los días de apertura del club, los datos del club
+  deporte, precio, precio dinámico, seña, horario y duración del turno de cada
+  una; alta y desactivación), los días de apertura del club, los datos del club
   (dirección, alias, WhatsApp) y los turnos fijos.
 - Login con "Recordarme" (si se destilda, la sesión se cierra al cerrar el
   navegador), y recuperación y cambio de contraseña por email.
@@ -160,6 +160,22 @@ seña 0 no pide seña: sus reservas nacen CONFIRMADAS y no vencen. Las columnas 
 precio y horario de `configuracion_club` quedaron sin uso desde la migración
 `e5a7c9b1d3f2`, que las copió a cada cancha; lo mismo `adicional_pelotas`, que
 se sacó del producto. Las voy a borrar más adelante.
+
+**Precio dinámico.** Una cancha puede tener un segundo precio que rige a partir
+de una hora (por ejemplo $60.000, y desde las 18:00 $75.000). Son dos columnas
+nullable de `canchas`, `precio_desde_hora` y `precio_diferencial`: está
+habilitado cuando las dos tienen valor. Hay una sola franja por cancha y la seña
+no cambia. Cada turno cobra según su **hora de inicio**: si arranca en la hora
+"a partir de" o después, el precio diferencial; si no, el normal. "Después" es
+en el orden de la grilla, así que un turno pasada la medianoche cuenta como
+posterior a cualquier hora de la tarde. La regla está en un solo lugar,
+`precio_del_turno()` de `slots.py`: la usan la reserva (`precio_cancha`), la
+disponibilidad pública y la grilla del admin, que devuelven el `precio` de cada
+turno, así que el frontend no lo recalcula. La hora "a partir de" tiene que ser
+el inicio de un turno de la grilla y no puede ser el primero (sería un precio
+único); un cambio de horario que la deja fuera de la grilla se rechaza con un 400.
+En `PATCH /api/canchas/{id}`, mandar los dos campos en `null` lo deshabilita
+(en el resto de los campos un `null` se ignora).
 
 Para no romper nada, el backend rechaza con un 409:
 
@@ -535,8 +551,8 @@ documentación interactiva está en `/docs` (en producción la desactivo).
 | GET | `/api/config` | público | datos del club con `logo_url`, `dias_abiertos` y `fotos` (URLs ordenadas) (el admin también puede hacer `PATCH`) |
 | GET | `/api/media/clubs/{id}/logo-{token}.webp` | público | logo de un club |
 | GET | `/api/media/clubs/{id}/foto-{token}.webp` | público | foto de un club |
-| GET | `/api/canchas` | público | canchas activas |
-| GET | `/api/disponibilidad` | público | turnos libres de un día |
+| GET | `/api/canchas` | público | canchas activas (con `precio_desde_hora` y `precio_diferencial`) |
+| GET | `/api/disponibilidad` | público | turnos libres de un día, con el `precio` de cada turno |
 | POST | `/api/reservas` | público | crear una reserva pendiente |
 | POST | `/api/auth/login` | público | obtener el JWT |
 | POST | `/api/auth/forgot-password` | público | enviar el email de recuperación |
@@ -553,10 +569,10 @@ documentación interactiva está en `/docs` (en producción la desactivo).
 | GET | `/api/reservas/pendientes/count` | admin | cantidad de pendientes |
 | PATCH | `/api/reservas/{id}/confirmar` | admin | confirmar la seña |
 | PATCH | `/api/reservas/{id}/cancelar` | admin | cancelar |
-| GET | `/api/canchas/grilla?fecha=` | admin | grilla de todas las canchas |
+| GET | `/api/canchas/grilla?fecha=` | admin | grilla de todas las canchas (cada slot con su `precio`) |
 | GET | `/api/canchas/todas` | admin | canchas, también las desactivadas |
 | POST | `/api/canchas` | admin | crear una cancha con su configuración |
-| PATCH | `/api/canchas/{id}` | admin | editar o desactivar (`activo`) una cancha |
+| PATCH | `/api/canchas/{id}` | admin | editar o desactivar (`activo`) una cancha; `precio_desde_hora` y `precio_diferencial` en `null` deshabilitan el precio dinámico |
 | GET/POST/PATCH/DELETE | `/api/turnos-fijos` | admin | turnos fijos recurrentes |
 | GET/POST/DELETE | `/api/bloqueos-puntuales` | admin | bloqueos de un turno puntual |
 
