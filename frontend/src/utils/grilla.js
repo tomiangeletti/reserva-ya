@@ -42,3 +42,12 @@ export function clubAbreEl(fechaISO, diasAbiertos) {
   const [y, m, d] = fechaISO.split('-').map(Number)
   return diasAbiertos.includes(new Date(y, m - 1, d).getDay())
 }
+
+/**
+ * La cancha tiene precio dinámico (un precio distinto a partir de una hora).
+ * El precio de cada turno lo calcula el backend (precio_del_turno() en
+ * slots.py) y viene en `precio` de cada slot de la disponibilidad y la grilla.
+ */
+export function tienePrecioDinamico(cancha) {
+  return Boolean(cancha?.precio_desde_hora) && cancha?.precio_diferencial != null
+}

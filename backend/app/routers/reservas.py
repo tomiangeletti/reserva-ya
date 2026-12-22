@@ -20,6 +20,7 @@ from ..slots import (
     club_abre_el,
     dia_semana_domingo_inicio,
     hoy_local,
+    precio_del_turno,
     slot_ya_paso,
     slots_del_dia,
 )
@@ -91,7 +92,8 @@ def crear_reserva(
         hora_inicio=payload.hora_inicio,
         nombre_cliente=payload.nombre_cliente,
         telefono_cliente=payload.telefono_cliente,
-        precio_cancha=cancha.precio,
+        # El precio lo calcula el backend según la hora (precio dinámico).
+        precio_cancha=precio_del_turno(cancha, payload.hora_inicio),
         monto_senia=cancha.monto_senia,
         estado="CONFIRMADA" if sin_senia else "PENDIENTE",
         creado_en=ahora,

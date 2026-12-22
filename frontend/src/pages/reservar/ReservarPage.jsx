@@ -14,7 +14,7 @@ import DepositInfo from '../../components/ReservarPage/DepositInfo'
 import FotosCarrusel from '../../components/ReservarPage/FotosCarrusel'
 import TimeSlots from '../../components/ReservarPage/TimeSlots'
 import Button2 from '../../components/ui/button-2'
-import { clubAbreEl } from '../../utils/grilla'
+import { clubAbreEl, tienePrecioDinamico } from '../../utils/grilla'
 import './ReservarPage.css'
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -95,18 +95,22 @@ function ReservarPage() {
     return () => { activo = false }
   }, [fecha, cancha, refreshKey, fechaCerrada])
 
+  const canchaElegida = canchas.find((item) => item.id === cancha) ?? null
+  const canchaPrecio = canchaElegida?.precio
+
   const horarios = useMemo(() => {
     if (!disponibilidad || fechaCerrada) return []
     const ahora = new Date()
     const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes()
     return disponibilidad
-      .map((slot) => ({ hora: slot.hora_inicio.slice(0, 5), disponible: slot.disponible }))
+      // El precio de cada turno lo manda el backend (precio dinámico); si no viene, el de la cancha.
+      .map((slot) => ({ hora: slot.hora_inicio.slice(0, 5), disponible: slot.disponible, precio: slot.precio ?? canchaPrecio }))
       .filter((slot) => {
         if (fecha !== dias[0].fecha) return true
         const [hours, minutes] = slot.hora.split(':').map(Number)
         return hours * 60 + minutes > ahoraMin
       })
-  }, [disponibilidad, fecha, dias, fechaCerrada])
+  }, [disponibilidad, fecha, dias, fechaCerrada, canchaPrecio])
 
   // Si se toca lo que ya está elegido no se vuelve a pedir la disponibilidad
   // (el efecto no corre), así que no hay que marcar "cargando".
@@ -121,18 +125,18 @@ function ReservarPage() {
   // Deportes en el orden en que vienen las canchas; el paso solo aparece si hay más de uno.
   const deportes = useMemo(() => [...new Set(canchas.map((c) => c.deporte))], [canchas])
   const canchasDelDeporte = useMemo(() => canchas.filter((c) => c.deporte === deporte), [canchas, deporte])
-  const canchaElegida = canchas.find((item) => item.id === cancha) ?? null
 
   // Precio, seña y duración son de la cancha elegida; el resto, del club.
+  // Con precio dinámico, el precio es el del horario elegido.
   const configCancha = useMemo(() => {
     if (!config || !canchaElegida) return config
     return {
       ...config,
-      precio_cancha_default: canchaElegida.precio,
+      precio_cancha_default: turno?.precio ?? canchaElegida.precio,
       monto_senia_default: canchaElegida.monto_senia,
       duracion_turno: canchaElegida.duracion_turno,
     }
-  }, [config, canchaElegida])
+  }, [config, canchaElegida, turno])
 
   function seleccionarDeporte(nuevoDeporte) {
     if (nuevoDeporte === deporte) return
@@ -149,7 +153,8 @@ function ReservarPage() {
   }
 
   function elegirTurno(hora) {
-    setTurno({ cancha_id: cancha, cancha_nombre: canchaElegida?.nombre, fecha, hora })
+    const precio = horarios.find((item) => item.hora === hora)?.precio ?? canchaElegida?.precio
+    setTurno({ cancha_id: cancha, cancha_nombre: canchaElegida?.nombre, fecha, hora, precio })
     setError('')
   }
 
@@ -226,7 +231,12 @@ function ReservarPage() {
             <div className="reservar-grupo">
               <p className="reservar-grupo-label">
                 <span>Cancha</span>
-                {canchaElegida && <span className="reservar-mono">{formatoPrecio(canchaElegida.precio)}</span>}
+                {canchaElegida && (
+                  <span className="reservar-mono">
+                    {formatoPrecio(canchaElegida.precio)}
+                    {tienePrecioDinamico(canchaElegida) && ` · ${formatoPrecio(canchaElegida.precio_diferencial)} desde ${canchaElegida.precio_desde_hora.slice(0, 5)}`}
+                  </span>
+                )}
               </p>
               <CourtPicker canchas={canchasDelDeporte} cancha={cancha} onSelect={seleccionarCancha} />
             </div>

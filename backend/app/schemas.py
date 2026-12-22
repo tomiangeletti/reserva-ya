@@ -36,6 +36,12 @@ class CanchaCreate(BaseModel):
     duracion_turno: int = Field(ge=30, le=240, multiple_of=5)
     hora_apertura: time
     hora_cierre: time
+    # Precio dinámico (opcional): desde esa hora de inicio el turno cobra
+    # precio_diferencial. Van los dos o ninguno (lo valida el router).
+    precio_desde_hora: time | None = None
+    precio_diferencial: Decimal | None = Field(
+        default=None, gt=0, max_digits=10, decimal_places=2
+    )
 
 
 class CanchaUpdate(BaseModel):
@@ -47,6 +53,12 @@ class CanchaUpdate(BaseModel):
     hora_apertura: time | None = None
     hora_cierre: time | None = None
     activo: bool | None = None
+    # A diferencia del resto, acá un null explícito sí se guarda: mandar los
+    # dos en null deshabilita el precio dinámico.
+    precio_desde_hora: time | None = None
+    precio_diferencial: Decimal | None = Field(
+        default=None, gt=0, max_digits=10, decimal_places=2
+    )
 
 
 class CanchaOut(BaseModel):
@@ -61,6 +73,8 @@ class CanchaOut(BaseModel):
     duracion_turno: int
     hora_apertura: time
     hora_cierre: time
+    precio_desde_hora: time | None = None
+    precio_diferencial: Decimal | None = None
 
 
 # ---------- Turnos fijos ----------
@@ -137,6 +151,8 @@ class ReservaAdminOut(ReservaOut):
 class SlotPublico(BaseModel):
     hora_inicio: time
     disponible: bool
+    # Precio de ese turno (tiene en cuenta el precio dinámico de la cancha).
+    precio: Decimal
 
 
 class SlotGrilla(BaseModel):
@@ -145,6 +161,8 @@ class SlotGrilla(BaseModel):
     reserva_id: UUID | None = None
     motivo: str | None = None
     nombre: str | None = None
+    # Precio de ese turno según la cancha (tiene en cuenta el precio dinámico).
+    precio: Decimal | None = None
 
 
 class CanchaGrillaOut(BaseModel):

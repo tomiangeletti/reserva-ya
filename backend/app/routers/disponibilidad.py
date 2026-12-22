@@ -52,6 +52,7 @@ def disponibilidad(
         SlotPublico(
             hora_inicio=hora,
             disponible=info["estado"] == "libre" and not slot_ya_paso(fecha, hora),
+            precio=info["precio"],
         )
         for hora, info in sorted(slots.items())
     ]

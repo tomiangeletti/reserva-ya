@@ -33,6 +33,7 @@ from ..slots import (
     _turno_slots,
     conflictos_con_nueva_grilla,
     dias_cerrados,
+    generar_horas,
     grilla_de_dia,
     horas_de_cancha,
     hoy_local,
@@ -77,12 +78,15 @@ def _slot_out(hora: time, info: dict) -> SlotGrilla:
         reserva_id=info["reserva_id"],
         motivo=info["motivo"],
         nombre=info["nombre"],
+        precio=info.get("precio"),
     )
 
 
 # ---------- Gestión de canchas ----------
 
 CAMPOS_GRILLA = ("hora_apertura", "hora_cierre", "duracion_turno")
+# Campos del precio dinámico: en un PATCH, null explícito = deshabilitarlo.
+CAMPOS_PRECIO_DINAMICO = ("precio_desde_hora", "precio_diferencial")
 
 
 def _limpiar_texto(valor: str) -> str:
@@ -95,6 +99,38 @@ def _validar_horario(apertura, cierre, duracion) -> list[time]:
         return validar_configuracion_horaria(apertura, cierre, duracion)
     except ConfiguracionHorariaInvalida as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+def _validar_precio_dinamico(desde: time | None, diferencial, horas: list[time]) -> None:
+    """Valida el precio dinámico con los valores finales de la cancha."""
+    if (desde is None) != (diferencial is None):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Para el precio dinámico completá la hora \"a partir de\" y el "
+                "precio desde ese horario, o deshabilitalo."
+            ),
+        )
+    if desde is None:
+        return
+    if desde not in horas:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"La hora \"a partir de\" del precio dinámico ({desde:%H:%M}) no "
+                "es el inicio de un turno de la cancha. Elegí otra hora "
+                "\"a partir de\" o deshabilitá el precio dinámico."
+            ),
+        )
+    if desde == horas[0]:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"El precio dinámico no puede arrancar en el primer turno "
+                f"({desde:%H:%M}): sería un precio único. Elegí una hora posterior "
+                "o cambiá el precio por turno."
+            ),
+        )
 
 
 def _nombre_repetido() -> HTTPException:
@@ -122,7 +158,10 @@ def crear_cancha(
     tenant: AdminTenant = Depends(get_current_admin_tenant),
     db: Session = Depends(get_db),
 ):
-    _validar_horario(payload.hora_apertura, payload.hora_cierre, payload.duracion_turno)
+    horas = _validar_horario(
+        payload.hora_apertura, payload.hora_cierre, payload.duracion_turno
+    )
+    _validar_precio_dinamico(payload.precio_desde_hora, payload.precio_diferencial, horas)
     datos = payload.model_dump()
     datos["nombre"] = _limpiar_texto(datos["nombre"])
     datos["deporte"] = _limpiar_texto(datos["deporte"])
@@ -150,11 +189,12 @@ def actualizar_cancha(
     if cancha is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Cancha no encontrada")
 
-    # Un null explícito no borra un campo obligatorio: se ignora.
+    # Un null explícito no borra un campo obligatorio: se ignora. Los del
+    # precio dinámico son opcionales: null se guarda (lo deshabilita).
     cambios = {
         campo: valor
         for campo, valor in payload.model_dump(exclude_unset=True).items()
-        if valor is not None
+        if valor is not None or campo in CAMPOS_PRECIO_DINAMICO
     }
     for campo in ("nombre", "deporte"):
         if campo in cambios:
@@ -183,6 +223,17 @@ def actualizar_cancha(
                     "horario compatible."
                 ),
             )
+
+    # Con la grilla final (la nueva si cambió) la hora "a partir de" guardada
+    # o enviada tiene que seguir siendo inicio de un turno.
+    if any(c in cambios for c in (*CAMPOS_GRILLA, *CAMPOS_PRECIO_DINAMICO)):
+        _validar_precio_dinamico(
+            cambios.get("precio_desde_hora", cancha.precio_desde_hora),
+            cambios.get("precio_diferencial", cancha.precio_diferencial),
+            generar_horas(
+                nuevo["hora_apertura"], nuevo["hora_cierre"], nuevo["duracion_turno"]
+            ),
+        )
 
     if cambios.get("activo") is False and cancha.activo:
         reservas_futuras = db.scalar(
