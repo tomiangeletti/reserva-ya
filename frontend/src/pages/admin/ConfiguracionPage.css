@@ -550,6 +550,10 @@
 
 .cfg-logo-vista {
   display: grid;
+  /* Pista fija del tamaño del recuadro: con la pista `auto` implícita la fila
+     crece hasta el alto natural del logo y el max-height: 100% de la imagen
+     no lo limita. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: 176px;
   height: 88px;
